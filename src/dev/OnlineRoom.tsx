@@ -7,6 +7,7 @@ import type { Action, FactionId, GameState, ResourceType, Resources } from '../e
 import type { LegalMoves } from '../engine/moves';
 import { canDeliverTo } from '../engine/network';
 import type { Seat } from '../server/protocol';
+import Invite from './Invite';
 
 const button = 'rounded border border-slate-400 px-3 py-1 text-sm hover:bg-slate-100 disabled:opacity-40';
 const amounts = (r: Partial<Resources>) =>
@@ -19,7 +20,9 @@ export default function OnlineRoom({ roomId }: { roomId: string | null }) {
 
   return (
     <main className="mx-auto max-w-3xl p-4 text-sm text-slate-900">
-      <h1 className="text-2xl font-bold">{roomId === null ? 'Local game' : `Room ${roomId}`}</h1>
+      <a className="underline" href="./">← Home</a>
+      <h1 className="text-2xl font-bold">{roomId === null ? 'Local game' : 'Online room'}</h1>
+      {roomId !== null && <Invite code={roomId} />}
       <p className="mb-2">{connected ? 'Connected' : 'Connecting…'}</p>
       {error && <p className="mb-2 font-bold text-red-700">{error}</p>}
 

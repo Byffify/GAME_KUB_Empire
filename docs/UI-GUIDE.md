@@ -15,7 +15,7 @@ npm run dev
 เปิด <http://localhost:5173/?local> คือเล่นกับบอทในเบราว์เซอร์ ไม่ต้องเปิด server
 ตัวอย่างการใช้งานจริงอยู่ที่ `src/dev/OnlineRoom.tsx`
 
-เล่นผ่าน server ให้เปิด `npm run party` อีกหน้าต่าง แล้วเข้า `?room=ชื่อห้อง`
+เล่นผ่าน server ให้เปิด `npm run party` อีกหน้าต่าง แล้วเข้า <http://localhost:5173/> กด Create a room
 
 ## useRoom
 
@@ -38,6 +38,18 @@ const { connected, error, seats, you, game, can, chain, join, start, act } = use
 | `join(faction, name)` | เลือกชาติ |
 | `start()` | เริ่มเกม ที่นั่งว่างเป็นบอท |
 | `act(action)` | ส่งคำสั่งในเกม |
+
+## สร้างห้องและเชิญเพื่อน
+
+โค้ดห้องคือชื่อห้องที่ส่งให้ `useRoom` ฟังก์ชันอยู่ใน `src/client/invite.ts`
+
+| ฟังก์ชัน | ความหมาย |
+|---|---|
+| `newRoomCode()` | สุ่มโค้ด 5 ตัว สำหรับปุ่มสร้างห้อง |
+| `parseRoomCode(input)` | รับโค้ดหรือลิงก์เชิญที่คนพิมพ์หรือวาง คืนโค้ด หรือ `null` |
+| `inviteLink(code, location.href)` | ลิงก์ `?room=โค้ด` สำหรับปุ่มคัดลอก |
+
+ตัวอย่างอยู่ที่ `src/dev/Home.tsx` และ `src/dev/Invite.tsx`
 
 ## can: ใช้เปิดปุ่มและไฮไลต์บนแมพ
 
