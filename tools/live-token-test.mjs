@@ -44,11 +44,11 @@ globalThis.window = {
   } },
   addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
 };
-const { readOffer, buy } = await import("../src/shop.js");
+const { readOwned, buy } = await import("../src/shop.js");
 const shop = { empires: process.env.EMPIRES_ADDRESS, crown: process.env.CROWN_ADDRESS, block: Number(process.env.EMPIRES_BLOCK) };
 const skin = 11;
-console.log("offer before:", JSON.stringify(await readOffer(shop, 25925, skin)));
+console.log("offer before:", JSON.stringify(await readOwned(shop, 25925, [skin])));
 await buy(shop, 25925, skin, "crown");
-const after = await readOffer(shop, 25925, skin);
+const after = await readOwned(shop, 25925, [skin]);
 console.log("offer after: ", JSON.stringify(after));
 try { await buy(shop, 25925, skin, "crown"); console.log("second buy: ALLOWED (bug)"); } catch (e) { console.log("second buy refused:", e.message); }

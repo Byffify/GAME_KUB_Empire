@@ -1,5 +1,5 @@
 // Skin purchases from the browser. Reads and writes go through the player's wallet, so the page needs no RPC access.
-import { BrowserProvider, Contract, formatEther } from "ethers";
+import { BrowserProvider } from "ethers";
 import { createClient, fromEip1193, friendlyError } from "../vendor/empires-chain/src/chain/client.js";
 import { findProvider, ensureChain } from "./wallet.js";
 
@@ -15,18 +15,11 @@ async function open(shop, chainId) {
   return { client, provider, address: wallet.address };
 }
 
-/** What the player sees for one skin: prices, whether they own it, and their balances. */
-export async function readOffer(shop, chainId, skin) {
-  const { client, provider, address } = await open(shop, chainId);
-  const token = new Contract(shop.crown, ["function balanceOf(address) view returns (uint256)"], provider);
-  const e = client.empires;
-  const [crownPrice, kubPrice, owned, crown] = await Promise.all([
-    e.skinPriceCrown(skin),
-    e.skinPriceKub(skin),
-    e.owned(address, skin),
-    token.balanceOf(address),
-  ]);
-  return { skin, owned, crown: formatEther(crown), crownPrice: formatEther(crownPrice), kubPrice: formatEther(kubPrice) };
+/** Which of these skins the connected wallet owns. Needs a wallet that is already connected on the right network. */
+export async function readOwned(shop, chainId, ids) {
+  const { client, address } = await open(shop, chainId);
+  const flags = await Promise.all(ids.map((id) => client.empires.owned(address, id)));
+  return { address, owned: Object.fromEntries(ids.map((id, i) => [id, flags[i]])) };
 }
 
 export async function buy(shop, chainId, skin, currency) {

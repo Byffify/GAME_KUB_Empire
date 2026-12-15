@@ -15,10 +15,10 @@ const ethereum = {
   },
 };
 globalThis.window = { ethereum, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} };
-const { readOffer, buy } = await import("../src/shop.js");
+const { readOwned, buy } = await import("../src/shop.js");
 const shop = { empires: process.env.EMPIRES_ADDRESS, crown: process.env.CROWN_ADDRESS, block: Number(process.env.EMPIRES_BLOCK) };
 const skin = Number(process.env.SKIN || 1);
-console.log("before", await readOffer(shop, 25925, skin));
+console.log("before", await readOwned(shop, 25925, [skin]));
 await buy(shop, 25925, skin, "kub");
-console.log("after ", await readOffer(shop, 25925, skin));
+console.log("after ", await readOwned(shop, 25925, [skin]));
 try { await buy(shop, 25925, skin, "kub"); } catch (e) { console.log("second buy:", e.message); }

@@ -128,6 +128,10 @@ export function service({ chain } = {}) {
         if (!active.length) rooms.delete(r.code);
       }
     }
+    if (op === "store") {
+      if (!liveChain?.store) fail("Store is offline");
+      return await liveChain.store();
+    }
     if (op === "leaderboard") {
       if (!liveChain?.leaderboard) fail("Leaderboard is offline");
       return { rows: await liveChain.leaderboard() };

@@ -224,3 +224,17 @@ test("leaderboard: served from a cached read, and offline when chain recording i
   assert.deepEqual((await a.post("sync", a.a)).chain.shop, { empires: "0x1", crown: "0x2", block: 5 });
   assert.match((await b.post("leaderboard")).error, /offline/);
 });
+
+test("store: prices come from the contract through the server, and the store is offline without chain recording", async (t) => {
+  const e = { skinPriceCrown: async (id) => BigInt(id) * 10n ** 18n, skinPriceKub: async () => 10n ** 16n };
+  const shop = { empires: "0x1", crown: "0x2", block: 5 };
+  const live = createLive(sdk, fakeQueue().make, { reader: { empires: e }, shop });
+  const a = await lobby(live), b = await lobby(null);
+  t.after(() => { a.server.close(); b.server.close(); });
+  const r = await a.post("store");
+  assert.equal(r.chainId, 25925);
+  assert.deepEqual(r.shop, shop);
+  assert.equal(Object.keys(r.prices).length, 12);
+  assert.deepEqual(r.prices[21], { crown: String(21n * 10n ** 18n), kub: String(10n ** 16n) });
+  assert.match((await b.post("store")).error, /offline/);
+});

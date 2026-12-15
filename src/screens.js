@@ -107,7 +107,7 @@ export function home(resume) {
   return (
     tools() +
     `<div class="titlepage"><div class="wordmark"><div class="crest">${toy("wheel", 76)}</div><h1 aria-label="Empires">${[..."EMPIRES"].map((c, i) => `<span aria-hidden="true" style="--i:${i}">${c}</span>`).join("")}</h1><div class="subtitle">OF THE NEW WORLD</div></div>
- <nav>${resume ? link("resume", "wheel", "Resume voyage") : ""}${link("online", "online", "Play online")}${link("solo", "solo", "Solo voyage")}${link("tutorial", "guide", "Tutorial")}${link("guide", "guide", "How to play")}</nav></div>`
+ <nav>${resume ? link("resume", "wheel", "Resume voyage") : ""}${link("online", "online", "Play online")}${link("solo", "solo", "Solo voyage")}${link("store", "star", "Store")}${link("tutorial", "guide", "Tutorial")}${link("guide", "guide", "How to play")}</nav></div>`
   );
 }
 const frame = (back, tag, h, body) =>
@@ -715,7 +715,7 @@ export function walletPanel(r) {
   return `<div id="wallet-balances">${walletBalances({ status: "loading" })}</div>
     ${seatBinding(r)}
     <p class="wallet-disclosure">Balance viewing is free. Skin purchases are offline.</p>
-    <div class="wallet-links">${B("skins", "Preview skins", "")}${B("leaderboard", "Leaderboard", "")}</div>`;
+    <div class="wallet-links">${B("skins", "Store", "")}${B("leaderboard", "Leaderboard", "")}</div>`;
 }
 function chainResult(r) {
   const c = r.receipt?.chain ?? { status: "off" };
@@ -738,28 +738,54 @@ function chainResult(r) {
     ${r.receipt?.audit ? B("dice-audit", "Dice & seat audit", "wide") : ""}
     ${r.receipt ? B("receipt", "Save match record · JSON", "wide") : ""}</section>`;
 }
-export function skinShop(r, selected) {
-  const nation = nationsById[chainSeatByGameSeat[r.me]];
-  const list = skins.filter((s) => s.nation === nation);
-  const current = list.find((s) => s.id === selected) ?? list[0];
-  return `<div class="skin-preview" data-look="${list.indexOf(current)}"><img src="/captain-${r.me}.webp" alt="">
-    <div><strong>${current.name}</strong><small>Skin #${current.id}</small></div></div>
-  <div class="skin-options">${list.map((s) => B("skin-preview:" + s.id, s.name, "")).join("")}</div>
-  <div id="skin-offer" data-skin="${current.id}">${skinOffer(r, null)}</div>
-  ${B("wallet", "Open wallet", "wide")}
-  <p class="quiet">Skins are tied to your wallet and cannot be transferred. KUB payments cannot be refunded.</p>`;
-}
-/** offer: null (not loaded) | { loading } | { error } | { skin, owned, crown, crownPrice, kubPrice } */
-export function skinOffer(r, offer) {
-  if (!r.chain?.shop) return `<p class="wallet-note">Purchases are offline. You can still preview skins.</p>`;
-  if (!offer) return B("load-offer", "Show prices (connect wallet)", "gold wide");
-  if (offer.loading) return `<p class="wallet-note" role="status">${esc(offer.loading)}</p>`;
-  if (offer.error) return `<p class="wallet-note" role="status">${esc(offer.error)}</p>${B("load-offer", "Try again", "wide")}`;
-  if (offer.owned) return `<p class="wallet-note" role="status">You own this skin ✓</p>`;
-  const afford = Number(offer.crown) >= Number(offer.crownPrice);
-  return `<div class="skin-prices"><small>Your CROWN: ${esc(offer.crown)}</small>
-    ${B("buy-skin:" + offer.skin + ":crown", "Buy · " + esc(offer.crownPrice) + " CROWN", "gold wide", !afford)}
-    ${B("buy-skin:" + offer.skin + ":kub", "Buy · " + esc(offer.kubPrice) + " KUB", "wide")}</div>`;
+const price = (wei) => String(Number(BigInt(wei)) / 1e18);
+const look = ["Harbor Brass", "Ocean Blue", "Admiral Crimson"];
+/**
+ * st = { seat, selected, info: null | {error} | {prices, chainId, shop}, wallet: null | readWallet result,
+ *        owned: {skinId: bool}, busy: "", note: "" }
+ */
+export function store(st) {
+  const nation = nationsById[chainSeatByGameSeat[st.seat]];
+  const list = skins.filter((x) => x.nation === nation);
+  const sel = list.find((x) => x.id === st.selected) ?? list[0];
+  const live = st.info?.prices;
+  const w = st.wallet;
+  const connected = w?.status === "connected";
+  const cost = (x) => live?.[x.id];
+  const balance = (v) => (v == null ? "—" : esc(String(Number(v))));
+  const bar = `<div class="store-wallet">
+    <div class="store-balance"><small>CROWN</small><b>${connected ? balance(w.crown) : "—"}</b></div>
+    <div class="store-balance"><small>tKUB</small><b>${connected ? balance(w.kub) : "—"}</b></div>
+    ${connected ? "" : B("store-connect", I("Wallet", 18) + " Connect wallet", "gold store-connect")}</div>`;
+  const owned = st.owned?.[sel.id];
+  const c = cost(sel);
+  let action;
+  if (!live) action = `<p class="store-note">${st.info?.error ? "Purchases are offline. You can still preview skins." : "Loading prices…"}</p>`;
+  else if (!connected) action = `<p class="store-note">${w?.status === "wrong-network" ? "Switch to KUB Testnet in your wallet." : "Connect your wallet to buy."}</p>`;
+  else if (owned) action = `<p class="store-owned">${I("Check", 18)} Owned</p>`;
+  else
+    action = `<div class="store-buy">
+      ${B("buy-skin:" + sel.id + ":crown", "Buy · " + price(c.crown) + " CROWN", "gold", st.busy || Number(w.crown) < Number(price(c.crown)))}
+      ${B("buy-skin:" + sel.id + ":kub", "Buy · " + price(c.kub) + " KUB", "", st.busy || Number(w.kub) < Number(price(c.kub)))}</div>`;
+  return `<div class="store">
+    <div class="store-top"><h3>Store</h3>
+      <div class="store-tabs">${nations.map((n, g) => B("store-nation:" + g, flag(g) + " " + n, g === st.seat ? "on" : "")).join("")}</div>${bar}</div>
+    <section class="store-featured" data-look="${list.indexOf(sel)}">
+      <img src="/captain-${st.seat}.webp" alt="">
+      <div class="store-copy"><small>FEATURED</small><h4>${esc(sel.name)}</h4><span>${esc(nations[st.seat])} · Skin #${sel.id}</span>
+        ${c ? `<div class="store-price">${price(c.crown)} CROWN <i>or</i> ${price(c.kub)} KUB</div>` : ""}
+        ${st.busy ? `<p class="store-note" role="status">${esc(st.busy)}</p>` : st.note ? `<p class="store-note" role="status">${esc(st.note)}</p>` : ""}
+        ${action}</div></section>
+    <div class="store-offers-title"><b>OFFERS</b><small>Skins for ${esc(nations[st.seat])}</small></div>
+    <div class="store-offers">${list
+      .map((x, i) => {
+        const p = cost(x);
+        return `<button type="button" data-a="skin-preview:${x.id}" data-look="${i}" class="store-offer ${x.id === sel.id ? "on" : ""}">
+          <img src="/captain-${st.seat}.webp" alt=""><span>${esc(x.name)}</span>
+          <em>${st.owned?.[x.id] ? "Owned" : p ? price(p.crown) + " CROWN" : "—"}</em></button>`;
+      })
+      .join("")}</div>
+    <p class="quiet">Skins are tied to your wallet and cannot be transferred. KUB payments cannot be refunded.</p></div>`;
 }
 const short = (a) => a.slice(0, 6) + "…" + a.slice(-4);
 export function leaderboard(rows, me) {

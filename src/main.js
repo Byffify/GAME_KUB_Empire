@@ -13,7 +13,7 @@ import { arrangeLabels } from "./scene/hexBoard";
 import { effects, updateTrade } from "./effects";
 import { voiceButton, stopVoice, startVoice } from "./audio/voice";
 import { signWithWallet } from "./wallet";
-import { readOffer, buy } from "./shop";
+import { readOwned, buy } from "./shop";
 let angle = 0,
   table = false,
   unread = false,
@@ -84,6 +84,7 @@ function modal(h, body) {
     "build-sheet",
     "event-sheet",
     "wallet-sheet",
+    "store-sheet",
   );
   document.querySelectorAll(".rollfx").forEach((el) => el.remove());
   document.body.append($("#toast"));
@@ -614,24 +615,35 @@ document.addEventListener("click", async (e) => {
     case "refresh-wallet":
       updateWallet(a === "connect-wallet");
       break;
+    case "store":
     case "skins":
-    case "skin-preview":
-      modal("Skin shop", ui.skinShop(room, id ? +id : undefined));
+      openStore();
       break;
-    case "load-offer":
-      await showOffer();
+    case "skin-preview":
+      storeState.selected = +id;
+      paintStore();
+      break;
+    case "store-nation":
+      storeState.seat = +id;
+      storeState.selected = null;
+      paintStore();
+      break;
+    case "store-connect":
+      await loadStore(true);
       break;
     case "buy-skin": {
-      const skin = +id;
-      setOffer({ loading: "Confirm in your wallet…" });
+      const st = storeState;
+      st.busy = "Confirm in your wallet…";
+      paintStore();
       try {
-        await buy(room.chain.shop, room.chain.chainId, skin, target);
+        await buy(st.info.shop, st.info.chainId, +id, target);
+        st.note = "Skin purchased ✓";
         notify("Skin purchased ✓");
       } catch (err) {
-        setOffer({ error: err.message });
-        break;
+        st.note = err.message;
       }
-      await showOffer();
+      st.busy = "";
+      await loadStore();
       break;
     }
     case "leaderboard":
@@ -1166,18 +1178,47 @@ function refreshWalletPanel() {
   dialog.classList.add("wallet-sheet");
   updateWallet();
 }
-const setOffer = (offer) => {
-  const box = $("#skin-offer");
-  if (box) box.innerHTML = ui.skinOffer(room, offer);
-};
-async function showOffer() {
-  const skin = +$("#skin-offer")?.dataset.skin;
-  setOffer({ loading: "Reading your wallet…" });
-  try {
-    setOffer(await readOffer(room.chain.shop, room.chain.chainId, skin));
-  } catch (err) {
-    setOffer({ error: err.message });
+const storeState = { seat: 0, selected: null, info: null, wallet: null, owned: {}, busy: "", note: "" };
+const storeOpen = () => dialog.open && $(".store");
+function paintStore() {
+  if (storeOpen()) dialog.querySelector(".store").outerHTML = ui.store(storeState);
+}
+async function openStore() {
+  Object.assign(storeState, { seat: room?.me ?? storeState.seat, selected: null, busy: "", note: "" });
+  modal("", ui.store(storeState));
+  dialog.classList.add("store-sheet");
+  if (!storeState.info?.prices) {
+    try {
+      storeState.info = await api({ op: "store" });
+    } catch (err) {
+      storeState.info = { error: err.message };
+    }
+    paintStore();
   }
+  await loadStore();
+}
+// Reads balances and ownership through the player's wallet. Without connect=true it never opens a wallet prompt.
+async function loadStore(connect = false) {
+  const st = storeState;
+  const info = st.info;
+  if (connect) delete localStorage.walletOut;
+  if (!info?.prices) return;
+  if (localStorage.walletOut && !connect) {
+    st.wallet = { status: "loggedout" };
+    return paintStore();
+  }
+  const { readWallet } = await import("./game/wallet.js");
+  st.wallet = await readWallet(window.ethereum, { connect, crown: info.crown, chainId: info.chainId });
+  st.owned = {};
+  if (st.wallet.status === "connected") {
+    try {
+      const ids = Object.keys(info.prices).map(Number);
+      st.owned = (await readOwned(info.shop, info.chainId, ids)).owned;
+    } catch (err) {
+      st.note = err.message;
+    }
+  }
+  paintStore();
 }
 let walletRequest = 0;
 let observedWallet;
