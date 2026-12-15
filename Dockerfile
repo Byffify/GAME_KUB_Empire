@@ -12,7 +12,7 @@ COPY package*.json ./
 RUN npm ci --omit=dev --ignore-scripts
 COPY --from=build /game/dist ./dist
 COPY server ./server
-COPY src/game ./src/game
+COPY --from=build /game/src/game ./src/game
 COPY art/World/frontier.json ./art/World/frontier.json
 COPY vendor ./vendor
 USER node
