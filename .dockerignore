@@ -26,3 +26,8 @@
 !Backend/src/engine/**
 !Backend/src/chain/
 !Backend/src/chain/record.ts
+!vendor/
+!vendor/**
+!art/
+!art/World/
+!art/World/frontier.json
