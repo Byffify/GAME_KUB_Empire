@@ -33,15 +33,31 @@ export const uniqueGoods = Object.freeze({
   "Pastel de Nata": { id: 2, nation: 2, recipe: [0, 0, 2, 1, 0], art: "guide" },
   "VOC Chest": { id: 3, nation: 3, recipe: [1, 0, 0, 2, 0], art: "chest" },
 });
+const styles = ["Harbor Brass", "Ocean Blue", "Admiral Crimson"];
+const sails = ["Harbor Sails", "Ocean Sails", "Crimson Sails"];
+// Character skins use nation*10 + style (1-33). Ship skins use 100 + the same number (101-133).
 export const skins = Object.freeze(
   nationsById.flatMap((nation, nationId) =>
-    ["Harbor Brass", "Ocean Blue", "Admiral Crimson"].map((name, i) => ({
+    styles.map((name, i) => ({
       id: nationId * 10 + i + 1,
       nation,
       name,
+      kind: "character",
     })),
   ),
 );
+export const shipSkins = Object.freeze(
+  nationsById.flatMap((nation, nationId) =>
+    sails.map((name, i) => ({
+      id: 100 + nationId * 10 + i + 1,
+      nation,
+      name,
+      kind: "ship",
+    })),
+  ),
+);
+export const allSkins = Object.freeze([...skins, ...shipSkins]);
+export const skinInfo = (id) => allSkins.find((x) => x.id === id) ?? null;
 export function inChainOrder(values) {
   return chainSeatByGameSeat.map((gameSeat) => values[gameSeat]);
 }

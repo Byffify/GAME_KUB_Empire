@@ -1190,6 +1190,7 @@ async function openStore() {
   if (!storeState.info?.prices) {
     try {
       storeState.info = await api({ op: "store" });
+      ui.useChain(storeState.info.chainId);
     } catch (err) {
       storeState.info = { error: err.message };
     }
@@ -1239,6 +1240,7 @@ async function updateWallet(connect = false) {
   const panel = $("#wallet-balances");
   if (!panel) return;
   const request = ++walletRequest;
+  ui.useChain(room?.chain?.chainId);
   panel.innerHTML = ui.walletBalances({ status: "loading" });
   const provider = window.ethereum;
   if (observedWallet !== provider) {

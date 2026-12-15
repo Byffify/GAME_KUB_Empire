@@ -676,6 +676,12 @@ function chainLobby(r) {
     <div><strong>KUB Wallet</strong><small>${r?.wallet ? "Wallet bound to your seat ✓" : "Balances · bind a wallet for match rewards"}</small></div>
     ${B("wallet", "Open wallet", "wallet-open")}</section>`;
 }
+// The server says which chain it records on (room.chain.chainId); the labels follow it so Mainnet never reads "Testnet".
+let activeChain = 25925;
+export const useChain = (id) => { if (id) activeChain = Number(id); };
+const net = () => activeChain === 96
+  ? { name: "KUB Chain", symbol: "KUB", explorer: "https://www.kubscan.com" }
+  : { name: "KUB Testnet", symbol: "tKUB", explorer: "https://testnet.kubscan.com" };
 export function walletBalances(state) {
   const { status, address, kub, crown } = state;
   const text = {
@@ -685,7 +691,7 @@ export function walletBalances(state) {
     disconnected: "Connect a wallet to see your balances and buy skins.",
     loggedout: "You are logged out of this game. Your wallet app is unchanged.",
     rejected: "The wallet request was cancelled.",
-    "wrong-network": "Switch to KUB Testnet in your wallet, then refresh.",
+    "wrong-network": `Switch to ${net().name} in your wallet, then refresh.`,
     error: "Could not read the wallet. Try again.",
     connected:
       kub == null || crown == null
@@ -693,10 +699,10 @@ export function walletBalances(state) {
         : "Balances from your wallet provider.",
   }[status];
   const supported = status === "connected";
-  return `<div class="wallet-network"><b>KUB Testnet</b><span>${supported ? "Connected" : status === "wrong-network" ? "Wrong network" : "Balance viewer"}</span></div>
+  return `<div class="wallet-network"><b>${net().name}</b><span>${supported ? "Connected" : status === "wrong-network" ? "Wrong network" : "Balance viewer"}</span></div>
     ${address ? `<code class="wallet-address" title="${esc(address)}">${esc(address)}</code>` : ""}
     <div class="wallet-amounts">${[
-      ["tKUB", kub],
+      [net().symbol, kub],
       ["CROWN", crown],
     ]
       .map(
@@ -714,7 +720,7 @@ export function walletBalances(state) {
 export function walletPanel(r) {
   return `<div id="wallet-balances">${walletBalances({ status: "loading" })}</div>
     ${seatBinding(r)}
-    <p class="wallet-disclosure">Balance viewing is free. Skin purchases are offline.</p>
+    <p class="wallet-disclosure">Balance viewing is free. Skins are sold in the Store.</p>
     <div class="wallet-links">${B("skins", "Store", "")}${B("leaderboard", "Leaderboard", "")}</div>`;
 }
 function chainResult(r) {
@@ -734,7 +740,7 @@ function chainResult(r) {
             ? "Local record · KUB recording offline"
             : "Practice match";
   return `<section class="chain-result"><b>${status}</b>
-    ${c.status === "confirmed" && hash ? `<a target="_blank" rel="noopener noreferrer" href="${/^https:\/\//.test(c.explorer ?? "") ? esc(c.explorer) : "https://testnet.kubscan.com"}/tx/${hash}">View on KUB Scan</a>` : ""}
+    ${c.status === "confirmed" && hash ? `<a target="_blank" rel="noopener noreferrer" href="${/^https:\/\//.test(c.explorer ?? "") ? esc(c.explorer) : net().explorer}/tx/${hash}">View on KUB Scan</a>` : ""}
     ${r.receipt?.audit ? B("dice-audit", "Dice & seat audit", "wide") : ""}
     ${r.receipt ? B("receipt", "Save match record · JSON", "wide") : ""}</section>`;
 }
@@ -755,13 +761,13 @@ export function store(st) {
   const balance = (v) => (v == null ? "—" : esc(String(Number(v))));
   const bar = `<div class="store-wallet">
     <div class="store-balance"><small>CROWN</small><b>${connected ? balance(w.crown) : "—"}</b></div>
-    <div class="store-balance"><small>tKUB</small><b>${connected ? balance(w.kub) : "—"}</b></div>
+    <div class="store-balance"><small>${net().symbol}</small><b>${connected ? balance(w.kub) : "—"}</b></div>
     ${connected ? "" : B("store-connect", I("Wallet", 18) + " Connect wallet", "gold store-connect")}</div>`;
   const owned = st.owned?.[sel.id];
   const c = cost(sel);
   let action;
   if (!live) action = `<p class="store-note">${st.info?.error ? "Purchases are offline. You can still preview skins." : "Loading prices…"}</p>`;
-  else if (!connected) action = `<p class="store-note">${w?.status === "wrong-network" ? "Switch to KUB Testnet in your wallet." : "Connect your wallet to buy."}</p>`;
+  else if (!connected) action = `<p class="store-note">${w?.status === "wrong-network" ? `Switch to ${net().name} in your wallet.` : "Connect your wallet to buy."}</p>`;
   else if (owned) action = `<p class="store-owned">${I("Check", 18)} Owned</p>`;
   else
     action = `<div class="store-buy">

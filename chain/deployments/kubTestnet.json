@@ -1,0 +1,9 @@
+{
+  "network": "kubTestnet",
+  "chainId": 25925,
+  "crown": "0x3D697cde449acD3c25d10DfbB685fCAa739e79C8",
+  "empires": "0xa24115f450A7C73D82c50633A16f813A77579E06",
+  "relayer": "0x7560B6AF4abcA823B6240f0B704FBd61b0ACBd09",
+  "admin": "0x881042520685Ec57caa1cB001Bc2a5E0591cFF49",
+  "block": 37437274
+}

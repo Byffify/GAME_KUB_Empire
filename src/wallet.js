@@ -1,7 +1,7 @@
 // Browser wallet for binding a seat. Injected wallets only: KUB Wallet extension (EIP-6963, rdns com.kubwallet) or MetaMask.
 // KUB Wallet on mobile needs WalletConnect, which needs a Reown project id (VITE_WALLETCONNECT_PROJECT_ID). Not wired yet.
 const NETWORKS = {
-  96: { chainId: "0x60", chainName: "KUB Chain", nativeCurrency: { name: "KUB", symbol: "KUB", decimals: 18 }, rpcUrls: ["https://rpc.kubchain.io"], blockExplorerUrls: ["https://www.kubscan.com"] },
+  96: { chainId: "0x60", chainName: "KUB Chain", nativeCurrency: { name: "KUB", symbol: "KUB", decimals: 18 }, rpcUrls: ["https://rpc.bitkubchain.io"], blockExplorerUrls: ["https://www.kubscan.com"] },
   25925: { chainId: "0x6545", chainName: "KUB Testnet", nativeCurrency: { name: "tKUB", symbol: "tKUB", decimals: 18 }, rpcUrls: ["https://rpc-testnet.bitkubchain.io"], blockExplorerUrls: ["https://testnet.kubscan.com"] },
 };
 

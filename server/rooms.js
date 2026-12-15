@@ -2,7 +2,7 @@ import { auditedRoll, markSeat, startAudit } from "./chain-match.js";
 import { bindDice } from "../src/game/engine.js";
 import { receipt } from "./finish.js";
 import { chainFromEnv, diceFor } from "./chain-live.js";
-import { chainSeatByGameSeat } from "../src/game/chain-data.js";
+import { chainSeatByGameSeat, nationsById, skinInfo } from "../src/game/chain-data.js";
 import { createHmac } from "node:crypto";
 function ice(id) {
   const { TURN_SECRET, TURN_URLS } = process.env;
@@ -111,6 +111,8 @@ export function service({ chain } = {}) {
     nonce,
     address,
     signature,
+    skin,
+    kind,
   }) {
     const now = Date.now();
     const liveChain = await live;
@@ -253,10 +255,12 @@ export function service({ chain } = {}) {
       if (op === "wallet-clear") {
         auth.release(r.code, m.seat);
         delete m.wallet;
+        delete m.equip;
       } else {
         const bound = await auth.verify({ nonce, address, signature });
         if (bound.room !== r.code || bound.seat !== m.seat) fail("Signature is for another seat");
         m.wallet = bound.address;
+        delete m.equip; // a different wallet may own different skins
       }
       r.rev++;
       op = "sync"; // answer with the normal room view so the client updates in one step
@@ -287,8 +291,22 @@ export function service({ chain } = {}) {
             fail("Nation taken");
           if (m.wallet) liveChain?.auth?.release(r.code, m.seat);
           delete m.wallet;
+          delete m.equip;
           m.seat = seat;
           m.ready = false;
+        } else if (op === "equip") {
+          // Equip is a preference, so the server proves ownership on chain before it accepts one.
+          if (skin == null) {
+            if (m.equip) delete m.equip[kind === "ship" ? "ship" : "character"];
+          } else {
+            const info = skinInfo(skin);
+            if (!info) fail("Unknown skin");
+            if (info.nation !== nationsById[chainSeatByGameSeat[m.seat]]) fail("This skin belongs to another nation");
+            if (!m.wallet) fail("Bind your wallet before equipping");
+            if (!liveChain?.owns) fail("Skins are offline");
+            if (!(await liveChain.owns(m.wallet, skin))) fail("You do not own this skin");
+            (m.equip ??= {})[info.kind] = skin;
+          }
         } else if (op === "ready" && !host) m.ready = !m.ready;
         else if (op === "config" && host && config) {
           r.config = settings(config);
@@ -302,6 +320,12 @@ export function service({ chain } = {}) {
           const game = r.game;
           const source = diceFor(liveChain);
           startAudit(game, source);
+          for (const t of r.members) {
+            // equipped skins are snapshotted with the wallets and cannot change mid-match
+            game.skinIds[t.seat] = t.equip?.character ?? null;
+            game.shipSkinIds[t.seat] = t.equip?.ship ?? null;
+            game.auditSeats[t.seat].skinId = game.skinIds[t.seat];
+          }
           bindDice(game, (p, source) => auditedRoll(game, p, source));
           const players = [null, null, null, null];
           for (const t of r.members) if (t.wallet) players[chainSeatByGameSeat[t.seat]] = t.wallet;
@@ -339,11 +363,12 @@ export function service({ chain } = {}) {
       },
       game: privateView(r.game, m.seat),
       chat: r.chat,
-      members: r.members.map(({ name, seat, ready, seen, wallet }) => ({
+      members: r.members.map(({ name, seat, ready, seen, wallet, equip }) => ({
         name,
         seat,
         ready,
         bound: !!wallet,
+        equip: equip ?? {},
         online: connected({ seen }),
       })),
     };

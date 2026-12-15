@@ -1,0 +1,20 @@
+{
+  "name": "empires-chain-contracts",
+  "private": true,
+  "description": "Crown (ERC-20) and Empires (ERC-721) contracts for Empires of the New World on KUB Chain. Separate from the game: run npm install here only to test or deploy.",
+  "scripts": {
+    "test": "hardhat test",
+    "compile": "hardhat compile"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-chai-matchers": "^2.1.2",
+    "@nomicfoundation/hardhat-ethers": "^3.1.4",
+    "@openzeppelin/contracts": "5.0.2",
+    "chai": "^4.5.0",
+    "dotenv": "^18.0.10",
+    "hardhat": "2.17.4"
+  },
+  "dependencies": {
+    "ethers": "^6.17.0"
+  }
+}

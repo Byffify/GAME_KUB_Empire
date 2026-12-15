@@ -1,7 +1,7 @@
 // Server-side bridge to KUB. Off unless KUB_RPC, RELAYER_KEY and EMPIRES_ADDRESS are set, so dev and tests behave as before.
 // The game never waits for a transaction: events go into a queue and the room reads the status on each poll.
 import { localDiceSource } from "./chain-match.js";
-import { setEventSink, skins } from "../src/game/chain-data.js";
+import { setEventSink, allSkins } from "../src/game/chain-data.js";
 
 const EXPLORER = process.env.KUB_EXPLORER || "https://testnet.kubscan.com";
 
@@ -40,15 +40,20 @@ export function createLive(sdk, makeChain, { explorer = EXPLORER, auth = null, r
       }
       return board.rows;
     },
+    /** Does this wallet own the skin on chain? Skins are soulbound, so a yes cannot be undone. */
+    async owns(address, skin) {
+      if (!reader) throw Error("Skins are offline");
+      return Boolean(await reader.empires.owned(address, skin));
+    },
     /** Skin prices straight from the contract (cached), so the store can show them before a wallet connects. */
     async store() {
       if (!reader || !shop) throw Error("Store is offline");
       if (!priced || Date.now() - priced.at > 60000) {
         const e = reader.empires;
         const prices = {};
-        await Promise.all(skins.map(async ({ id }) => {
+        await Promise.all(allSkins.map(async ({ id }) => {
           const [crown, kub] = await Promise.all([e.skinPriceCrown(id), e.skinPriceKub(id)]);
-          prices[id] = { crown: String(crown), kub: String(kub) };
+          if (crown > 0n && kub > 0n) prices[id] = { crown: String(crown), kub: String(kub) }; // unpriced skins are not on sale yet
         }));
         priced = { at: Date.now(), prices };
       }

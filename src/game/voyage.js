@@ -76,6 +76,7 @@ export const fresh = (first = 0, config = {}) => ({
   chronicle: [],
   matchEvents: [],
   skinIds: [null, null, null, null],
+  shipSkinIds: [null, null, null, null],
   event: null,
   delivered: [0, 0, 0, 0],
 });

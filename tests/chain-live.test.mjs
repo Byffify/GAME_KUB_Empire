@@ -226,7 +226,7 @@ test("leaderboard: served from a cached read, and offline when chain recording i
 });
 
 test("store: prices come from the contract through the server, and the store is offline without chain recording", async (t) => {
-  const e = { skinPriceCrown: async (id) => BigInt(id) * 10n ** 18n, skinPriceKub: async () => 10n ** 16n };
+  const e = { skinPriceCrown: async (id) => BigInt(id) * 10n ** 18n, skinPriceKub: async () => 10n ** 16n }; // 12 character + 12 ship skins
   const shop = { empires: "0x1", crown: "0x2", block: 5 };
   const live = createLive(sdk, fakeQueue().make, { reader: { empires: e }, shop });
   const a = await lobby(live), b = await lobby(null);
@@ -234,7 +234,67 @@ test("store: prices come from the contract through the server, and the store is 
   const r = await a.post("store");
   assert.equal(r.chainId, 25925);
   assert.deepEqual(r.shop, shop);
-  assert.equal(Object.keys(r.prices).length, 12);
+  assert.equal(Object.keys(r.prices).length, 24);
   assert.deepEqual(r.prices[21], { crown: String(21n * 10n ** 18n), kub: String(10n ** 16n) });
   assert.match((await b.post("store")).error, /offline/);
+});
+
+// ---- equip ----
+const liveWithSkins = (owned) =>
+  createLive(sdk, fakeQueue().make, {
+    auth: sdk.createAuth({ provider: { getCode: async () => "0x" } }),
+    reader: { empires: { owned: async (addr, id) => owned.has(addr + ":" + id), skinPriceCrown: async () => 0n, skinPriceKub: async () => 0n } },
+    shop: { empires: "0x1", crown: "0x2", block: 5 },
+  });
+// seat 0 is Portugal, whose chain nation is 2: skins 21-23 and ships 121-123
+test("equip: only skins the wallet owns on chain, for its own nation, and only after binding", async (t) => {
+  const wa = Wallet.createRandom();
+  const live = liveWithSkins(new Set([wa.address + ":21", wa.address + ":121", wa.address + ":11"]));
+  const { server, post, a } = await lobby(live);
+  t.after(() => server.close());
+  const view = async () => (await post("sync", a)).members[0].equip;
+  const eq = async (skin, kind) => post("equip", { ...(await post("sync", a)) }, { skin, kind });
+
+  assert.match((await eq(21)).error, /Bind your wallet/);
+  await bind(post, a, wa);
+  assert.match((await eq(22)).error, /do not own/, "a skin the wallet does not own is refused");
+  assert.match((await eq(11)).error, /another nation/, "an owned skin of another nation is refused");
+  assert.match((await eq(999)).error, /Unknown skin/);
+  assert.match((await eq("21; drop")).error, /Unknown skin/);
+  assert.deepEqual(await view(), {});
+
+  assert.ok(!(await eq(21)).error);
+  assert.ok(!(await eq(121)).error);
+  assert.deepEqual(await view(), { character: 21, ship: 121 });
+  assert.ok(!(await eq(null, "ship")).error);
+  assert.deepEqual(await view(), { character: 21 });
+  // changing the wallet drops the equips, because the new wallet may not own them
+  await post("wallet-clear", await post("sync", a));
+  assert.deepEqual(await view(), {});
+});
+
+test("equip: skins are snapshotted into the match at Start and recorded in the audit seats", async (t) => {
+  const wa = Wallet.createRandom();
+  const live = liveWithSkins(new Set([wa.address + ":23", wa.address + ":122"]));
+  const { server, post, a, b } = await lobby(live);
+  t.after(() => server.close());
+  await bind(post, a, wa);
+  const seat = (await post("sync", a)).me;
+  assert.equal(seat, 0);
+  await post("equip", await post("sync", a), { skin: 23 });
+  await post("equip", await post("sync", a), { skin: 122 });
+  await post("ready", await post("sync", b));
+  const st = await post("start", await post("sync", a));
+  assert.deepEqual(st.game.skinIds, [23, null, null, null]);
+  assert.deepEqual(st.game.shipSkinIds, [122, null, null, null]);
+  assert.ok((await post("equip", st, { skin: 21 })).error, "no equipping once the match runs");
+});
+
+test("store: ship skins are listed only once they are priced", async (t) => {
+  const priced = new Set([101, 111, 1, 2]);
+  const e = { skinPriceCrown: async (id) => (priced.has(id) ? 5n * 10n ** 19n : 0n), skinPriceKub: async (id) => (priced.has(id) ? 10n ** 16n : 0n) };
+  const live = createLive(sdk, fakeQueue().make, { reader: { empires: e }, shop: { empires: "0x1", crown: "0x2", block: 5 } });
+  const { server, post } = await lobby(live);
+  t.after(() => server.close());
+  assert.deepEqual(Object.keys((await post("store")).prices).map(Number).sort((x, y) => x - y), [1, 2, 101, 111]);
 });
