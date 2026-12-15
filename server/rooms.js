@@ -365,10 +365,16 @@ export function service({ chain } = {}) {
       )
         fail("Origin mismatch");
       let data = "";
-      req.setEncoding("utf8");
-      for await (const part of req) {
-        data += part;
+      if (req.body !== undefined) {
+        // Vercel has already read the stream and parsed the body.
+        data = typeof req.body === "string" ? req.body : JSON.stringify(req.body);
         if (data.length > 16384) fail("Request too large");
+      } else {
+        req.setEncoding("utf8");
+        for await (const part of req) {
+          data += part;
+          if (data.length > 16384) fail("Request too large");
+        }
       }
       const payload = JSON.parse(data);
       if (!payload || typeof payload.op !== "string") fail("Invalid request");

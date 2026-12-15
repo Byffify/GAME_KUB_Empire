@@ -13,3 +13,4 @@ src/game/backend.generated.mjs
 
 # Optional local checkout of the original backend repository.
 /Backend/
+.vercel
