@@ -1,6 +1,6 @@
 import { transferGoods, bankRate } from "./engine.js";
 import { WIN_VP, MAX_ROUNDS } from "./backend.generated.mjs";
-import { lanes } from "./map/board.mjs";
+import { lanesFor } from "./map/board.mjs";
 export const spells = {
   Treasure: "Collect 1 Gold.",
   Harvest: "Collect 2 Timber and 1 Sugar.",
@@ -29,6 +29,7 @@ export function draw(s, p) {
 }
 export function settings(o = {}) {
   return {
+    spread: o.spread === true,
     quick: !!o.quick,
     seconds: [45, 90, 180, 300].includes(o.seconds)
       ? o.seconds
@@ -88,14 +89,24 @@ const singles = [
   "lisbon--seville",
 ];
 export function laneInfo(s, id) {
-  const kind = roads.includes(id)
-    ? "Road"
-    : bridges.includes(id)
+  const kind =
+    s.spread &&
+    ["peru--potosi", "brazil--potosi", "lisbon--seville"].includes(id)
       ? "Bridge"
-      : "Sea";
+      : roads.includes(id)
+        ? "Road"
+        : bridges.includes(id)
+          ? "Bridge"
+          : "Sea";
   const count = singles.includes(id)
     ? 1
-    : ["mexico--canton", "brazil--cape", "lisbon--brazil"].includes(id)
+    : [
+          "mexico--canton",
+          "brazil--cape",
+          "potosi--cape",
+          "gold_coast--malabar",
+          "lisbon--brazil",
+        ].includes(id)
       ? 3
       : 2;
   const done = s.partial[id]?.done || 0;
@@ -162,7 +173,7 @@ export function ability(s, p, type, id, target) {
   const i = s.hands[p].indexOf(id);
   if (s.used || i < 0) throw Error("Spell unavailable");
   if (id === "Storm") {
-    const l = lanes.find((l) => l.id === target);
+    const l = lanesFor(s).find((l) => l.id === target);
     if (
       !l ||
       laneInfo(s, target).kind !== "Sea" ||

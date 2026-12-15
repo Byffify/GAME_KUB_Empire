@@ -7,3 +7,9 @@ dist/
 public/scene.json
 release/
 src/game/backend.generated.mjs
+!.env.example
+*.log
+.partykit/
+
+# Optional local checkout of the original backend repository.
+/Backend/

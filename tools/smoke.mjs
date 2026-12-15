@@ -30,6 +30,7 @@ try {
   const snap = async (p, n) => {
     await p.evaluate(() => document.fonts.ready);
     if (n.startsWith("preview")) await p.waitForTimeout(950);
+    if (process.env.SKIP_SNAPSHOTS) return;
     await p.screenshot({ path: "docs/previews/" + n + ".jpg", quality: 88 });
   };
   const hit = async (p, ...keys) => {
@@ -54,6 +55,7 @@ try {
   await a.selectOption("#mode", { index: 1 });
   await hit(a, "save", "config");
   await a.selectOption("#mode", { index: 0 });
+  await a.selectOption("#starts", { index: 0 });
   await hit(a, "save");
   await snap(a, "solo");
   await hit(a, "start");
@@ -107,12 +109,17 @@ try {
   await hit(a, "create", "host:public");
   await wait(a, ".code");
   await snap(a, "lobby");
+
   const code = await a.locator(".code span").innerText();
   await hit(b, "online", "join:" + code, "seat:2", "ready");
   await a.getByText(/· Ready/).waitFor();
   await hit(a, "start");
   await wait(b, ".board");
-  await wait(b, "#world canvas");
+  for (const p of [a, b]) {
+    await wait(p, "#world canvas[data-board=world]");
+    assert.equal(await p.locator(".pin").count(), 18);
+    assert.equal(await p.locator(".roads polyline").count(), 27);
+  }
   await snap(b, "board-mobile");
   await hit(a, "chat");
   await a.fill("#msg", "Ready to trade?");
@@ -138,15 +145,17 @@ try {
   await hit(a, "roll");
   await a.waitForTimeout(850);
   await snap(a, "dice");
-  await hit(a, "order:gold_coast");
+  await hit(a, "order:caribbean");
   await snap(a, "route-guide");
-  await hit(a, "do:route:lisbon--gold_coast", "quick:gold_coast");
+  await hit(a, "do:route:caribbean--brazil", "quick:caribbean");
   await b
     .getByText("3 VP", { exact: true })
     .first()
     .waitFor({ state: "attached" });
+  await wait(b, 'canvas[data-ships="1"]');
   await hit(a, "trade");
   await a.selectOption("#partner", "2");
+  await a.selectOption("#give", { index: 2 });
   await snap(a, "trade");
   await hit(a, "offer");
   await b.locator('dialog [data-a^="counter:"]').click();

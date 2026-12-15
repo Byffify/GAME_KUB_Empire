@@ -14,8 +14,13 @@ const markerOrder =
 export const cities = NODE_DEFS.map((n) => cityId(n.id)).sort(
   (a, b) => markerOrder.indexOf(a) - markerOrder.indexOf(b),
 );
-export const lanes = LANE_DEFS.map((l) => {
+import spread from "../../../art/World/frontier.json" with { type: "json" };
+const convert = (l) => {
   const from = cityId(l.from),
     to = cityId(l.to);
   return { from, to, id: from + "--" + to, backendId: l.id };
-});
+};
+export const lanes = LANE_DEFS.map(convert);
+const frontier = spread.lanes.map(convert);
+export const lanesFor = (s) => (s?.spread ? frontier : lanes);
+export { spread };

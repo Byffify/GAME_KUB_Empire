@@ -134,7 +134,7 @@ export function service() {
         code,
         members: [],
         chat: [],
-        config: settings(),
+        config: settings({ spread: true }),
         hidden: !!hidden,
         last: now,
         rev: 0,

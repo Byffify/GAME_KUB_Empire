@@ -11,7 +11,7 @@ import {
   YIELD,
   canDeliverTo,
 } from "./backend.generated.mjs";
-import { lanes, cityId, nodeId } from "./map/board.mjs";
+import { lanesFor, spread, cityId, nodeId } from "./map/board.mjs";
 export const factions = ["portugal", "england", "spain", "netherlands"];
 export const goods = ["Timber", "Silver", "Sugar", "Spice", "Gold"];
 export const nations = factions.map((f) => FACTIONS[f].name);
@@ -35,6 +35,27 @@ if (
   YIELD.colony !== 4
 )
   throw Error("Backend schema changed, review voyage adapter");
+const frontierHomes = factions.map((f) => cityId(spread.starts[f]));
+export const homesFor = (s) => (s?.spread ? frontierHomes : homes);
+// Keep each dice total on at most two ports, including the four homes.
+const worldDice = {
+  seville: 3,
+  goldcoast: 12,
+  spiceislands: 4,
+  ceylon: 11,
+  potosi: 3,
+};
+export const productionFor = (s) =>
+  s?.spread
+    ? Object.fromEntries(
+        spread.nodes
+          .filter((n) => n.resource)
+          .map((n) => [
+            cityId(n.id),
+            [goods.indexOf(n.resource), worldDice[n.id] ?? n.diceNumber],
+          ]),
+      )
+    : production;
 const base = createGame({ id: "template", rng: () => 0 });
 export function toEngine(s, order) {
   const state = structuredClone(base);
@@ -77,7 +98,7 @@ export function toEngine(s, order) {
     n.owner = factions[s.ports[key]] ?? null;
     n.building = !n.owner
       ? null
-      : homes.includes(key)
+      : homesFor(s).includes(key)
         ? "home"
         : s.colonies[key]
           ? "colony"
@@ -86,7 +107,9 @@ export function toEngine(s, order) {
     n.diceNumber = prod?.[1] ?? null;
     n.discoveredBy = factions[s.discoveredBy?.[key]] ?? null;
   }
-  for (const l of lanes) {
+  if (s.spread)
+    state.lanes = Object.fromEntries(spread.lanes.map((l) => [l.id, { ...l }]));
+  for (const l of lanesFor(s)) {
     const lane = state.lanes[l.backendId];
     lane.owner = factions[s.edges[l.id]] ?? null;
     lane.stormRounds = Number(s.blocks[l.id] >= s.round);
@@ -103,14 +126,15 @@ export function rollEngine(s) {
   // The shared engine gives double GDD yield and double national bonuses.
   for (const [p, f] of factions.entries())
     for (const [i, n] of vector(state.players[f].resources).entries())
-      s.cargo[p][i] += (n - s.cargo[p][i]) / 2;
+      // A home produces one unit, ordinary ports use the voyage half-rate.
+      s.cargo[p][i] += Math.ceil((n - s.cargo[p][i]) / 2);
   return state.lastRoll;
 }
 export function delivers(s, dest) {
   return canDeliverTo(toEngine(s), factions[s.turn], nodeId(dest));
 }
 export function attackOrigin(s, id) {
-  for (const l of lanes) {
+  for (const l of lanesFor(s)) {
     const adjacent = id === l.from ? l.to : id === l.to ? l.from : null;
     if (
       adjacent &&

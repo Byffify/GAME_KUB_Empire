@@ -48,4 +48,4 @@ root.add(port)
 
 วางโมเดลและเส้นเป็นลูกของ root เสมอ พิกัดเป็น [x,y,z] ในระบบแกนของ Three.js โดย Y คือความสูง แต่ละ route มี id และ segments เป็นคู่จุดต้นกับปลาย ใช้ id เดียวกันสำหรับคลิกทั้งสองท่อนของ mexico--canton เส้นทั่วไปเป็นเส้นตรง หากต้องการโค้งหลบภูเขาให้ทำในส่วนแสดงผล
 
-หากเปลี่ยนเฉพาะตำแหน่งเมืองให้ export ทับ world.glb แล้วโหลดหน้าใหม่ ถ้าเพิ่มเมืองหรือแก้การเชื่อมต่อ ให้แก้ NODE_DEFS และ LANE_DEFS ใน Backend/src/engine/constants.ts ตรวจชื่อที่แปลงใน src/game/map/board.mjs และอัปเดต tools/template.mjs กับชุดทดสอบก่อนสร้างแม่แบบใหม่ด้วย npm run map:template คำสั่งนี้เขียนเฉพาะ art/city-markers.glb
+หากเปลี่ยนเฉพาะตำแหน่งเมืองให้ export ทับ world.glb แล้วโหลดหน้าใหม่ ถ้าเพิ่มเมืองหรือแก้การเชื่อมต่อ ให้แก้ NODE_DEFS และ LANE_DEFS ใน src/engine/constants.ts ตรวจชื่อที่แปลงใน src/game/map/board.mjs และอัปเดต tools/template.mjs กับชุดทดสอบก่อนสร้างแม่แบบใหม่ด้วย npm run map:template คำสั่งนี้เขียนเฉพาะ art/city-markers.glb

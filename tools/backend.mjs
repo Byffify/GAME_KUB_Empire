@@ -24,7 +24,7 @@ const chunks = [result]
 if (chunks.length !== 1 || chunks[0].imports.length)
   throw Error("Expected standalone backend module");
 const code =
-  "// Generated from Backend/src by npm run backend:sync. Do not edit.\n" +
+  "// Generated from src/engine and src/chain by npm run backend:sync. Do not edit.\n" +
   chunks[0].code;
 if ((await readFile(file, "utf8").catch(() => null)) !== code)
   await writeFile(file, code);

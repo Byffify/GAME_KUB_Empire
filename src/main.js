@@ -1,5 +1,5 @@
 import { settings, spells } from "./game/systems.js";
-import { lanes } from "./game/map/board.mjs";
+import { lanesFor } from "./game/map/board.mjs";
 import { offerData } from "./effects";
 import "@fontsource/lilita-one/latin-400.css";
 import "@fontsource/nunito/latin-800.css";
@@ -42,7 +42,8 @@ const $ = (s) => document.querySelector(s),
 let room = null,
   page = "home",
   model,
-  previewed = false,
+  boards = new Map(),
+  loading = new Set(),
   zoom = 1,
   x = 0,
   y = 0,
@@ -117,6 +118,8 @@ function render() {
   if (page === "lobby") app.innerHTML = ui.lobby(r);
   if (page === "result") app.innerHTML = ui.result(r);
   if (page === "board") {
+    const spread = !!r.game.spread;
+    model = boards.get(spread);
     if (!model?.live) model?.orient?.(angle);
     app.innerHTML = ui.board(
       { ...r, customMap: !!model?.wrap || model?.hex, paths: model?.paths },
@@ -127,19 +130,22 @@ function render() {
       model.update?.(r.game);
       $("#world").prepend(model.canvas);
     }
-    if (!previewed) {
-      previewed = true;
-      terrain()
+    if (!model && !loading.has(spread)) {
+      loading.add(spread);
+      (spread
+        ? import("./scene/spread.js").then((m) => m.spreadBoard())
+        : terrain()
+      )
         .then((m) => {
-          if (m) {
-            model = m;
-            if (page === "board") render();
-          }
+          if (!m) return;
+          boards.set(spread, m);
+          if (page === "board" && !!room.game.spread === spread) render();
         })
         .catch((err) => {
           console.warn(err);
           notify("Using the lightweight island map.");
-        });
+        })
+        .finally(() => loading.delete(spread));
     }
     $("#world").classList.toggle("hex", !!model?.hex);
     $("#map").classList.toggle("tilted", table);
@@ -459,6 +465,7 @@ document.addEventListener("click", async (e) => {
       break;
     case "save": {
       const config = settings({
+        spread: !!$("#starts").selectedIndex,
         quick: !!$("#mode").selectedIndex,
         shuffle: !!$("#shuffle").selectedIndex,
         seconds: +$("#seconds").value,
@@ -477,7 +484,7 @@ document.addEventListener("click", async (e) => {
       if (id === "Storm")
         modal(
           "Choose a rival sea lane",
-          lanes
+          lanesFor(room.game)
             .filter(
               (l) =>
                 room.game.edges[l.id] != null &&
@@ -511,6 +518,7 @@ document.addEventListener("click", async (e) => {
     case "solo":
       show({
         solo: true,
+        config: settings({ spread: true }),
         me: 0,
         members: [{ name: "You", seat: 0, online: true }],
         game: null,

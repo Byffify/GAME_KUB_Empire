@@ -8,11 +8,13 @@ import {
   bank,
   ability,
 } from "./systems.js";
-import { lanes } from "./map/board.mjs";
+import { lanesFor } from "./map/board.mjs";
 import {
   nations,
   goods,
   homes,
+  homesFor,
+  productionFor,
   production,
   rollEngine,
   applyCore,
@@ -44,7 +46,7 @@ export const perks = [
   "Spice ports produce one extra",
 ];
 export const fresh = (first = 0, config = {}) => ({
-  ...setup(config, production),
+  ...setup(config, productionFor(config)),
   round: 1,
   first,
   turn: first,
@@ -53,13 +55,21 @@ export const fresh = (first = 0, config = {}) => ({
   conflict: false,
   cargo: nations.map(() => [3, 2, 1, 1, 0]),
   vp: [1, 1, 1, 1],
-  ports: Object.fromEntries(homes.map((h, i) => [h, i])),
+  ports: Object.fromEntries(homesFor(config).map((h, i) => [h, i])),
   colonies: {},
   edges: {},
   blocks: {},
   discoveries: [],
   discoveredBy: {},
-  card: first === 1 ? 3 : first === 2 ? 2 : first === 3 ? 3 : 0,
+  card: config.spread
+    ? [0, 1, 2, 6][first]
+    : first === 1
+      ? 3
+      : first === 2
+        ? 2
+        : first === 3
+          ? 3
+          : 0,
   left: 2,
   over: false,
   log: [],
@@ -67,7 +77,17 @@ export const fresh = (first = 0, config = {}) => ({
   event: null,
   delivered: [0, 0, 0, 0],
 });
-export const contract = (s) => deck[s.card % deck.length];
+const spreadDeck = [
+  ["caribbean", 0, 1],
+  ["lisbon", 0, 2],
+  ["peru", 1, 0],
+  ["amsterdam", 2, 3],
+  ["cape", 0, 4],
+  ["virginia", 2, 1],
+  ["malabar", 1, 2],
+];
+export const contract = (s) =>
+  (s.spread ? spreadDeck : deck)[s.card % deck.length];
 export const total = (stock) => stock.reduce((a, b) => a + b, 0);
 export function ranking(s) {
   return [0, 1, 2, 3].sort(
@@ -84,13 +104,13 @@ export function log(s, text) {
 }
 const other = (l, id) => (l.from === id ? l.to : l.to === id ? l.from : null);
 function open(s, id, p) {
-  return homes.includes(id) || s.ports[id] == null || s.ports[id] === p;
+  return homesFor(s).includes(id) || s.ports[id] == null || s.ports[id] === p;
 }
 export function reachable(s, p = s.turn, delivery = false) {
-  const seen = new Set([homes[p]]);
+  const seen = new Set([homesFor(s)[p]]);
   for (const id of seen)
     if (open(s, id, p)) {
-      for (const l of lanes)
+      for (const l of lanesFor(s))
         if (s.edges[l.id] === p && !(s.blocks[l.id] >= s.round) && other(l, id))
           seen.add(other(l, id));
     }
@@ -98,7 +118,7 @@ export function reachable(s, p = s.turn, delivery = false) {
 }
 export function options(s, p = s.turn) {
   const seen = reachable(s, p);
-  return lanes.filter(
+  return lanesFor(s).filter(
     (l) =>
       s.edges[l.id] == null &&
       (!s.partial[l.id] || s.partial[l.id].owner === p) &&
@@ -108,7 +128,7 @@ export function options(s, p = s.turn) {
 
 // Fewest purchases first, then fewest hops. An enemy port may be the destination.
 export function planDelivery(s, p = s.turn, destination = contract(s)[0]) {
-  const queue = [{ city: homes[p], path: [], build: [] }],
+  const queue = [{ city: homesFor(s)[p], path: [], build: [] }],
     visited = new Set();
   while (queue.length) {
     queue.sort(
@@ -119,7 +139,7 @@ export function planDelivery(s, p = s.turn, destination = contract(s)[0]) {
     if (step.city === destination) return step;
     if (visited.has(step.city) || !open(s, step.city, p)) continue;
     visited.add(step.city);
-    for (const l of lanes) {
+    for (const l of lanesFor(s)) {
       const city = other(l, step.city),
         owner = s.edges[l.id];
       if (s.partial[l.id] && s.partial[l.id].owner !== p) continue;
@@ -187,8 +207,8 @@ export function cost(s, action, id) {
 }
 export function support(s, id, p) {
   return (
-    lanes.filter((l) => other(l, id) && s.ports[other(l, id)] === p).length +
-    Number(s.ports[id] === p && !!s.colonies[id])
+    lanesFor(s).filter((l) => other(l, id) && s.ports[other(l, id)] === p)
+      .length + Number(s.ports[id] === p && !!s.colonies[id])
   );
 }
 export function reason(s, action, id) {
@@ -211,7 +231,7 @@ export function reason(s, action, id) {
     return "Reach an empty port first";
   if (
     action === "colony" &&
-    (s.ports[id] !== p || homes.includes(id) || s.colonies[id])
+    (s.ports[id] !== p || homesFor(s).includes(id) || s.colonies[id])
   )
     return "Select your own port";
   if (action === "deliver" && !delivers(s, contract(s)[0]))
@@ -223,14 +243,14 @@ export function reason(s, action, id) {
     if (s.conflict) return "One conflict per turn";
     if (
       action === "attack" &&
-      (homes.includes(id) ||
+      (homesFor(s).includes(id) ||
         s.ports[id] == null ||
         s.ports[id] === p ||
         !attackOrigin(s, id))
     )
       return "Requires an adjacent friendly port";
     if (action === "block") {
-      const l = lanes.find((l) => l.id === id);
+      const l = lanesFor(s).find((l) => l.id === id);
       if (
         !l ||
         s.edges[id] == null ||
@@ -239,7 +259,7 @@ export function reason(s, action, id) {
         ![l.from, l.to].some(
           (x) =>
             s.ports[x] === p ||
-            lanes.some((y) => s.edges[y.id] === p && other(y, x)),
+            lanesFor(s).some((y) => s.edges[y.id] === p && other(y, x)),
         )
       )
         return "Requires an adjacent rival route off cooldown";
@@ -267,14 +287,14 @@ export function act(s, action, id) {
     return;
   }
   if (action === "route" || action === "step") {
-    const lane = lanes.find((l) => l.id === id);
+    const lane = lanesFor(s).find((l) => l.id === id);
     if (!canBuildRoute(toEngine(s), factions[p], lane.backendId))
       throw Error("Route unavailable");
   }
   cost(s, action, id).forEach((n, i) => (s.cargo[p][i] -= n));
   let text = "";
   if (action === "step" || action === "route") {
-    const segment = lanes.find((l) => l.id === id);
+    const segment = lanesFor(s).find((l) => l.id === id);
     const reverse = s.partial[id]?.reverse ?? !reachable(s).has(segment.from);
     construct(s, id, action === "step");
     if (s.partial[id]) s.partial[id].reverse = reverse;
@@ -367,7 +387,7 @@ export function bot(s) {
   const lane =
     planDelivery(s)?.build[0] ??
     choices.find((l) => other(l, target)) ??
-    choices.find((l) => !homes.includes(l.to)) ??
+    choices.find((l) => !homesFor(s).includes(l.to)) ??
     choices[0];
   if (reason(s, "deliver") && lane && !reason(s, "route", lane.id))
     act(s, "route", lane.id);

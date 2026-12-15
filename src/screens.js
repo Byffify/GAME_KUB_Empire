@@ -17,7 +17,8 @@ import {
   planDelivery,
   support,
 } from "./game/voyage";
-import { lanes } from "./game/map/board.mjs";
+import { homesFor } from "./game/engine.js";
+import { lanesFor } from "./game/map/board.mjs";
 import { muted } from "./audio/player";
 export const esc = (v) =>
   String(v)
@@ -119,13 +120,13 @@ export function lobby(r) {
      const m = r.members.find((t) => t.seat === p);
      return B(
        "seat:" + p,
-       `<div class="portrait"><img src="/captain-${p}.webp" alt="">${flag(p)}</div><span>${n}<small>${title(homes[p])} · Home port</small></span><p>${perks[p]}</p><em>${m ? (m.seat === r.me ? I("Check", 16) + " You" : esc(m.name)) + (r.solo ? "" : " · " + (!m.online ? "Away" : m === r.members[0] ? "Host" : m.ready ? "Ready" : "Waiting")) : "Choose"}</em>`,
+       `<div class="portrait"><img src="/captain-${p}.webp" alt="">${flag(p)}</div><span>${n}<small>${title(homesFor(r.config)[p])} · Home port</small></span><p>${perks[p]}</p><em>${m ? (m.seat === r.me ? I("Check", 16) + " You" : esc(m.name)) + (r.solo ? "" : " · " + (!m.online ? "Away" : m === r.members[0] ? "Host" : m.ready ? "Ready" : "Waiting")) : "Choose"}</em>`,
        "seat " + (p === r.me ? "mine" : ""),
        !!m,
      );
    })
    .join("")}
- </div>${configuration(r, isHost)}<p class="quiet">${isHost && r.members.some((m, i) => i && !m.ready) ? "Waiting for other captains to ready up." : "You sail from " + title(homes[r.me]) + (". First to " + (r.config?.quick ? 5 : 8) + " VP wins.")}</p>
+ </div>${configuration(r, isHost)}<p class="quiet">${isHost && r.members.some((m, i) => i && !m.ready) ? "Waiting for other captains to ready up." : "You sail from " + title(homesFor(r.config)[r.me]) + (". First to " + (r.config?.quick ? 5 : 8) + " VP wins.")}</p>
  ${
    isHost
      ? B(
@@ -167,7 +168,7 @@ export function board(r, points, wrap) {
     next = plan?.build[0];
   const line = ([a, b], owner, block, usable, recommended) =>
     `<line x1="${a[0]}%" y1="${a[1]}%" x2="${b[0]}%" y2="${b[1]}%" class="${block ? "blocked" : owner == null ? (usable ? (recommended ? "recommended" : "possible") : "empty") : "p" + owner}"/>`;
-  const routes = lanes
+  const routes = lanesFor(s)
     .map((l) => {
       const pair = [points[l.from], points[l.to]];
       if (r.paths)
@@ -211,7 +212,10 @@ export function board(r, points, wrap) {
         visible = dest === id;
       const marker =
         q != null
-          ? flag(q) + (prod ? " " + item(prod[0]) + prod[1] : "")
+          ? flag(q) +
+            (prod
+              ? `<i title="${goods[prod[0]]} on ${prod[1]}">${item(prod[0])}${prod[1]}</i>`
+              : "")
           : prod
             ? `<i title="${goods[prod[0]]} on ${prod[1]}">${item(prod[0])}${prod[1]}</i>`
             : toy("star", 18);
@@ -349,7 +353,7 @@ export function actions(r, id, orderOnly = false) {
       );
   for (const x of id ? [id] : Object.keys(r.points)) {
     const owner = s.ports[x];
-    if (homes.includes(x)) continue;
+    if (homesFor(s).includes(x)) continue;
     if (
       owner == null &&
       (id ||
@@ -371,7 +375,7 @@ export function actions(r, id, orderOnly = false) {
           support(s, x, owner),
       );
   }
-  for (const l of lanes)
+  for (const l of lanesFor(s))
     if (
       (!id || [l.from, l.to].includes(id)) &&
       s.edges[l.id] != null &&
@@ -434,7 +438,8 @@ export function configuration(r, host) {
     (host
       ? B(
           "config",
-          (c.quick ? "Quick Voyage · 5 VP" : "Classic · 8 VP") +
+          (c.spread ? "World · " : "Europe · ") +
+            (c.quick ? "Quick Voyage · 5 VP" : "Classic · 8 VP") +
             "  /  " +
             (r.solo ? "Solo" : c.seconds + "s") +
             "  /  " +
@@ -471,6 +476,9 @@ export function config(r) {
     '</select></label><label>Production numbers<select id="shuffle"><option>Fixed</option><option ' +
     (c.shuffle ? "selected" : "") +
     ">Shuffled</option></select></label>" +
+    '<label>Starting ports<select id="starts"><option>European capitals</option><option ' +
+    (c.spread ? "selected" : "") +
+    ">World · spread out</option></select></label>" +
     B("save", "Save rules", "gold wide")
   );
 }

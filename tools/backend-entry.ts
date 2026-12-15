@@ -9,8 +9,8 @@ export {
   WIN_VP,
   MAX_ROUNDS,
   YIELD,
-} from "../Backend/src/engine/constants";
-export { createGame } from "../Backend/src/engine/createGame";
-export { applyAction, canBuildRoute } from "../Backend/src/engine/gameEngine";
-export { canDeliverTo } from "../Backend/src/engine/network";
-export { matchRecord } from "../Backend/src/chain/record";
+} from "../src/engine/constants";
+export { createGame } from "../src/engine/createGame";
+export { applyAction, canBuildRoute } from "../src/engine/gameEngine";
+export { canDeliverTo } from "../src/engine/network";
+export { matchRecord } from "../src/chain/record";
