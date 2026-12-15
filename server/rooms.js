@@ -128,6 +128,10 @@ export function service({ chain } = {}) {
         if (!active.length) rooms.delete(r.code);
       }
     }
+    if (op === "leaderboard") {
+      if (!liveChain?.leaderboard) fail("Leaderboard is offline");
+      return { rows: await liveChain.leaderboard() };
+    }
     if (op === "list")
       return {
         rooms: [...rooms.values()]
@@ -325,6 +329,7 @@ export function service({ chain } = {}) {
         walletAvailable: !!liveChain?.auth,
         chainId: liveChain?.chainId ?? null,
         crown: liveChain?.crown ?? null,
+        shop: liveChain?.shop ?? null,
         shopAvailable: false,
         leaderboardAvailable: false,
       },

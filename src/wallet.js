@@ -5,7 +5,7 @@ const NETWORKS = {
   25925: { chainId: "0x6545", chainName: "KUB Testnet", nativeCurrency: { name: "tKUB", symbol: "tKUB", decimals: 18 }, rpcUrls: ["https://rpc-testnet.bitkubchain.io"], blockExplorerUrls: ["https://testnet.kubscan.com"] },
 };
 
-function findProvider() {
+export function findProvider() {
   return new Promise((resolve) => {
     const found = [];
     const on = (e) => found.push(e.detail);
@@ -19,7 +19,7 @@ function findProvider() {
   });
 }
 
-async function ensureChain(p, chainId) {
+export async function ensureChain(p, chainId) {
   const net = NETWORKS[chainId];
   if (!net) return;
   if ((await p.request({ method: "eth_chainId" })) === net.chainId) return;

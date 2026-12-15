@@ -9,7 +9,7 @@ const EXPLORER = process.env.KUB_EXPLORER || "https://testnet.kubscan.com";
  * @param sdk        the vendored empires-chain SDK (chainDiceSource)
  * @param makeChain  ({ onConfirmed, onFailed }) => chain queue with startMatch / emit / endMatch
  */
-export function createLive(sdk, makeChain, { explorer = EXPLORER, auth = null, chainId = Number(process.env.KUB_CHAIN_ID || 25925) } = {}) {
+export function createLive(sdk, makeChain, { explorer = EXPLORER, auth = null, reader = null, shop = null, chainId = Number(process.env.KUB_CHAIN_ID || 25925) } = {}) {
   const matches = new Map(); // game.matchId -> { txs, failed, settle, settleHash, ended }
   const byChainId = new Map(); // hashed id used on chain -> game.matchId
   const chain = makeChain({
@@ -24,11 +24,22 @@ export function createLive(sdk, makeChain, { explorer = EXPLORER, auth = null, c
       if (m) m.failed.push({ job, message: String(error?.shortMessage || error?.message || error).slice(0, 200) });
     },
   });
+  let board = null;
   const safe = (fn) => { try { return fn(); } catch (e) { console.error("chain:", e.message); } };
 
   return {
     enabled: true,
     explorer,
+    shop, // { empires, crown, block } for the browser, so the wallet can buy skins
+    /** Top players by CROWN earned. Cached, because every viewer would otherwise scan the logs. */
+    async leaderboard() {
+      if (!reader) throw Error("Leaderboard is offline");
+      if (!board || Date.now() - board.at > 30000) {
+        const rows = await reader.leaderboard({ limit: 10 });
+        board = { at: Date.now(), rows: rows.map((r) => ({ address: r.address, earned: String(r.earned), wins: r.wins })) };
+      }
+      return board.rows;
+    },
     chainId,
     crown: process.env.CROWN_ADDRESS || null,
     auth, // challenge / verify / release, or null when wallets are not offered
@@ -73,11 +84,14 @@ export async function chainFromEnv(env = process.env) {
   if (!KUB_RPC || !RELAYER_KEY || !EMPIRES_ADDRESS) return null;
   const sdk = await import("../vendor/empires-chain/sdk/index.js");
   const { JsonRpcProvider } = await import("ethers");
-  const auth = sdk.createAuth({ provider: new JsonRpcProvider(KUB_RPC) });
+  const provider = new JsonRpcProvider(KUB_RPC);
+  const auth = sdk.createAuth({ provider });
+  const addresses = { empires: EMPIRES_ADDRESS, crown: env.CROWN_ADDRESS, block: Number(env.EMPIRES_BLOCK || 0) };
+  const reader = env.CROWN_ADDRESS ? sdk.createClient({ provider, wallet: { address: null }, addresses }) : null;
   return createLive(
     sdk,
     (cb) => sdk.createRelayerChain({ RPC: KUB_RPC, RELAYER_KEY, EMPIRES: EMPIRES_ADDRESS }, { ...cb, gapMs: 500, retryMs: 3000 }),
-    { auth },
+    { auth, reader, shop: reader ? addresses : null },
   );
 }
 

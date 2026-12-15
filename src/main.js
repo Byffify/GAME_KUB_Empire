@@ -13,6 +13,7 @@ import { arrangeLabels } from "./scene/hexBoard";
 import { effects, updateTrade } from "./effects";
 import { voiceButton, stopVoice, startVoice } from "./audio/voice";
 import { signWithWallet } from "./wallet";
+import { readOffer, buy } from "./shop";
 let angle = 0,
   table = false,
   unread = false,
@@ -604,11 +605,30 @@ document.addEventListener("click", async (e) => {
     case "skin-preview":
       modal("Skin shop", ui.skinShop(room, id ? +id : undefined));
       break;
+    case "load-offer":
+      await showOffer();
+      break;
+    case "buy-skin": {
+      const skin = +id;
+      setOffer({ loading: "Confirm in your wallet…" });
+      try {
+        await buy(room.chain.shop, room.chain.chainId, skin, target);
+        notify("Skin purchased ✓");
+      } catch (err) {
+        setOffer({ error: err.message });
+        break;
+      }
+      await showOffer();
+      break;
+    }
     case "leaderboard":
-      modal(
-        "KUB leaderboard",
-        "<p>The leaderboard will show the top 10 by CROWN when the KUB integration is connected.</p>",
-      );
+      modal("KUB leaderboard", "<p>Loading…</p>");
+      try {
+        const { rows } = await api({ op: "leaderboard" });
+        modal("KUB leaderboard", ui.leaderboard(rows, room?.wallet));
+      } catch (err) {
+        modal("KUB leaderboard", "<p>" + esc(err.message) + "</p>");
+      }
       break;
     case "dice-audit": {
       const audit = room.receipt?.audit;
@@ -1133,6 +1153,19 @@ function refreshWalletPanel() {
   modal("KUB Wallet", ui.walletPanel(room));
   dialog.classList.add("wallet-sheet");
   updateWallet();
+}
+const setOffer = (offer) => {
+  const box = $("#skin-offer");
+  if (box) box.innerHTML = ui.skinOffer(room, offer);
+};
+async function showOffer() {
+  const skin = +$("#skin-offer")?.dataset.skin;
+  setOffer({ loading: "Reading your wallet…" });
+  try {
+    setOffer(await readOffer(room.chain.shop, room.chain.chainId, skin));
+  } catch (err) {
+    setOffer({ error: err.message });
+  }
 }
 let walletRequest = 0;
 let observedWallet;

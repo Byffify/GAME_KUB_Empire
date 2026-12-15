@@ -740,10 +740,33 @@ export function skinShop(r, selected) {
   const list = skins.filter((s) => s.nation === nation);
   const current = list.find((s) => s.id === selected) ?? list[0];
   return `<div class="skin-preview" data-look="${list.indexOf(current)}"><img src="/captain-${r.me}.webp" alt="">
-    <div><strong>${current.name}</strong><small>Skin #${current.id} · preview</small></div></div>
+    <div><strong>${current.name}</strong><small>Skin #${current.id}</small></div></div>
   <div class="skin-options">${list.map((s) => B("skin-preview:" + s.id, s.name, "")).join("")}</div>
-  ${B("wallet", "View wallet balances", "gold wide")}<p>Skin previews are available now. Purchases and match rewards are offline.</p>
-  <p class="quiet">Purchased skins cannot be transferred. KUB payments cannot be refunded.</p>`;
+  <div id="skin-offer" data-skin="${current.id}">${skinOffer(r, null)}</div>
+  ${B("wallet", "Open wallet", "wide")}
+  <p class="quiet">Skins are tied to your wallet and cannot be transferred. KUB payments cannot be refunded.</p>`;
+}
+/** offer: null (not loaded) | { loading } | { error } | { skin, owned, crown, crownPrice, kubPrice } */
+export function skinOffer(r, offer) {
+  if (!r.chain?.shop) return `<p class="wallet-note">Purchases are offline. You can still preview skins.</p>`;
+  if (!offer) return B("load-offer", "Show prices (connect wallet)", "gold wide");
+  if (offer.loading) return `<p class="wallet-note" role="status">${esc(offer.loading)}</p>`;
+  if (offer.error) return `<p class="wallet-note" role="status">${esc(offer.error)}</p>${B("load-offer", "Try again", "wide")}`;
+  if (offer.owned) return `<p class="wallet-note" role="status">You own this skin ✓</p>`;
+  const afford = Number(offer.crown) >= Number(offer.crownPrice);
+  return `<div class="skin-prices"><small>Your CROWN: ${esc(offer.crown)}</small>
+    ${B("buy-skin:" + offer.skin + ":crown", "Buy · " + esc(offer.crownPrice) + " CROWN", "gold wide", !afford)}
+    ${B("buy-skin:" + offer.skin + ":kub", "Buy · " + esc(offer.kubPrice) + " KUB", "wide")}</div>`;
+}
+const short = (a) => a.slice(0, 6) + "…" + a.slice(-4);
+export function leaderboard(rows, me) {
+  if (!rows.length) return "<p>No matches settled yet. Finish a match with a bound wallet to appear here.</p>";
+  return `<ol class="leaderboard">${rows
+    .map(
+      (x, i) => `<li${me && x.address.toLowerCase() === me.toLowerCase() ? ' class="me"' : ""}><b>${i + 1}</b>
+      <code title="${esc(x.address)}">${esc(short(x.address))}</code><span>${esc(String(Number(x.earned) / 1e18))} CROWN</span><small>${x.wins} win${x.wins === 1 ? "" : "s"}</small></li>`,
+    )
+    .join("")}</ol><p class="quiet">Top 10 by CROWN earned. Updates every 30 seconds.</p>`;
 }
 export function relicCatalog(r) {
   const s = r.game,

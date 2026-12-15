@@ -5,7 +5,7 @@ Vercel serves `dist/` (the client) and `api/room.js` (the same room service the 
 ## Set up
 1. Import the repo in Vercel. `vercel.json` sets the build to `npm run build` and the output to `dist`.
 2. Environment variables (Production), never committed:
-   - `KUB_RPC`, `EMPIRES_ADDRESS`, `CROWN_ADDRESS`, `KUB_CHAIN_ID` (25925 Testnet, 96 Mainnet), `KUB_EXPLORER`
+   - `KUB_RPC`, `EMPIRES_ADDRESS`, `CROWN_ADDRESS`, `EMPIRES_BLOCK` (the deploy block, from `deployments/*.json`), `KUB_CHAIN_ID` (25925 Testnet, 96 Mainnet), `KUB_EXPLORER`
    - `RELAYER_KEY` (server only; Testnet key for Testnet, a fresh key for Mainnet)
 3. Leave the variables unset to run with chain recording off.
 

@@ -10,4 +10,6 @@ export default {
       configurePreviewServer: install,
     },
   ],
+  // the vendored chain client is CommonJS
+  build: { commonjsOptions: { include: [/node_modules/, /vendor/] } },
 };

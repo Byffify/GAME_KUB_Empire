@@ -210,3 +210,17 @@ test("wallet binding: changing nation or clearing releases the wallet, and it is
   t.after(() => off.server.close());
   assert.match((await off.post("wallet-challenge", off.a)).error, /offline/);
 });
+
+test("leaderboard: served from a cached read, and offline when chain recording is off", async (t) => {
+  let reads = 0;
+  const reader = { leaderboard: async () => (reads++, [{ address: "0x" + "11".repeat(20), earned: 60n * 10n ** 18n, wins: 1 }]) };
+  const live = createLive(sdk, fakeQueue().make, { reader, shop: { empires: "0x1", crown: "0x2", block: 5 } });
+  const a = await lobby(live), b = await lobby(null);
+  t.after(() => { a.server.close(); b.server.close(); });
+  const rows = (await a.post("leaderboard")).rows;
+  assert.deepEqual(rows, [{ address: "0x" + "11".repeat(20), earned: "60000000000000000000", wins: 1 }]);
+  await a.post("leaderboard");
+  assert.equal(reads, 1, "second view is cached");
+  assert.deepEqual((await a.post("sync", a.a)).chain.shop, { empires: "0x1", crown: "0x2", block: 5 });
+  assert.match((await b.post("leaderboard")).error, /offline/);
+});
