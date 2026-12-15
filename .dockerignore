@@ -31,3 +31,6 @@
 !art/
 !art/World/
 !art/World/frontier.json
+!docs/
+!docs/examples/
+!docs/examples/**
