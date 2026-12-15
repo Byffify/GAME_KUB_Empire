@@ -1,0 +1,356 @@
+{
+  "starts": {
+    "england": "london",
+    "netherlands": "java",
+    "portugal": "brazil",
+    "spain": "mexico"
+  },
+  "lanes": [
+    {
+      "id": "java-malabar",
+      "from": "java",
+      "to": "malabar"
+    },
+    {
+      "id": "london-lisbon",
+      "from": "london",
+      "to": "lisbon"
+    },
+    {
+      "id": "london-amsterdam",
+      "from": "london",
+      "to": "amsterdam"
+    },
+    {
+      "id": "london-newfoundland",
+      "from": "london",
+      "to": "newfoundland"
+    },
+    {
+      "id": "lisbon-seville",
+      "from": "lisbon",
+      "to": "seville"
+    },
+    {
+      "id": "lisbon-brazil",
+      "from": "lisbon",
+      "to": "brazil"
+    },
+    {
+      "id": "lisbon-goldcoast",
+      "from": "lisbon",
+      "to": "goldcoast"
+    },
+    {
+      "id": "goldcoast-malabar",
+      "from": "goldcoast",
+      "to": "malabar"
+    },
+    {
+      "id": "seville-caribbean",
+      "from": "seville",
+      "to": "caribbean"
+    },
+    {
+      "id": "virginia-caribbean",
+      "from": "virginia",
+      "to": "caribbean"
+    },
+    {
+      "id": "virginia-newfoundland",
+      "from": "virginia",
+      "to": "newfoundland"
+    },
+    {
+      "id": "caribbean-mexico",
+      "from": "caribbean",
+      "to": "mexico"
+    },
+    {
+      "id": "caribbean-brazil",
+      "from": "caribbean",
+      "to": "brazil"
+    },
+    {
+      "id": "mexico-peru",
+      "from": "mexico",
+      "to": "peru"
+    },
+    {
+      "id": "peru-potosi",
+      "from": "peru",
+      "to": "potosi"
+    },
+    {
+      "id": "brazil-potosi",
+      "from": "brazil",
+      "to": "potosi"
+    },
+    {
+      "id": "potosi-cape",
+      "from": "potosi",
+      "to": "cape"
+    },
+    {
+      "id": "goldcoast-cape",
+      "from": "goldcoast",
+      "to": "cape"
+    },
+    {
+      "id": "cape-malabar",
+      "from": "cape",
+      "to": "malabar"
+    },
+    {
+      "id": "malabar-ceylon",
+      "from": "malabar",
+      "to": "ceylon"
+    },
+    {
+      "id": "malabar-canton",
+      "from": "malabar",
+      "to": "canton"
+    },
+    {
+      "id": "ceylon-java",
+      "from": "ceylon",
+      "to": "java"
+    },
+    {
+      "id": "java-spiceislands",
+      "from": "java",
+      "to": "spiceislands"
+    },
+    {
+      "id": "canton-spiceislands",
+      "from": "canton",
+      "to": "spiceislands"
+    },
+    {
+      "id": "amsterdam-newfoundland",
+      "from": "amsterdam",
+      "to": "newfoundland"
+    },
+    {
+      "id": "mexico-canton",
+      "from": "mexico",
+      "to": "canton"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "london",
+      "resource": "Spice",
+      "diceNumber": 8
+    },
+    {
+      "id": "amsterdam",
+      "resource": "Timber",
+      "diceNumber": 9
+    },
+    {
+      "id": "lisbon",
+      "resource": "Silver",
+      "diceNumber": 4
+    },
+    {
+      "id": "seville",
+      "resource": "Timber",
+      "diceNumber": 6
+    },
+    {
+      "id": "caribbean",
+      "resource": "Sugar",
+      "diceNumber": 6
+    },
+    {
+      "id": "mexico",
+      "resource": "Silver",
+      "diceNumber": 8
+    },
+    {
+      "id": "peru",
+      "resource": "Gold",
+      "diceNumber": 5
+    },
+    {
+      "id": "potosi",
+      "resource": "Spice",
+      "diceNumber": 9
+    },
+    {
+      "id": "brazil",
+      "resource": "Timber",
+      "diceNumber": 5
+    },
+    {
+      "id": "virginia",
+      "resource": "Spice",
+      "diceNumber": 10
+    },
+    {
+      "id": "newfoundland",
+      "resource": "Sugar",
+      "diceNumber": 6
+    },
+    {
+      "id": "goldcoast",
+      "resource": "Gold",
+      "diceNumber": 6
+    },
+    {
+      "id": "cape",
+      "resource": null,
+      "diceNumber": null
+    },
+    {
+      "id": "malabar",
+      "resource": "Timber",
+      "diceNumber": 11
+    },
+    {
+      "id": "spiceislands",
+      "resource": "Spice",
+      "diceNumber": 5
+    },
+    {
+      "id": "ceylon",
+      "resource": "Silver",
+      "diceNumber": 8
+    },
+    {
+      "id": "java",
+      "resource": "Sugar",
+      "diceNumber": 9
+    },
+    {
+      "id": "canton",
+      "resource": "Spice",
+      "diceNumber": 10
+    }
+  ],
+  "summary": {
+    "before": [
+      {
+        "f": "spain",
+        "id": "seville",
+        "resource": "Sugar",
+        "dice": 6,
+        "rolls": 5,
+        "next": [
+          "caribbean"
+        ],
+        "types": 1,
+        "within2": 3,
+        "reachable": 14
+      },
+      {
+        "f": "england",
+        "id": "london",
+        "resource": "Spice",
+        "dice": 8,
+        "rolls": 5,
+        "next": [
+          "virginia",
+          "newfoundland"
+        ],
+        "types": 2,
+        "within2": 3,
+        "reachable": 14
+      },
+      {
+        "f": "portugal",
+        "id": "lisbon",
+        "resource": "Timber",
+        "dice": 5,
+        "rolls": 4,
+        "next": [
+          "brazil",
+          "goldcoast"
+        ],
+        "types": 2,
+        "within2": 4,
+        "reachable": 14
+      },
+      {
+        "f": "netherlands",
+        "id": "amsterdam",
+        "resource": "Silver",
+        "dice": 9,
+        "rolls": 4,
+        "next": [
+          "newfoundland"
+        ],
+        "types": 2,
+        "within2": 2,
+        "reachable": 14
+      }
+    ],
+    "after": [
+      {
+        "f": "england",
+        "id": "london",
+        "resource": "Spice",
+        "dice": 8,
+        "rolls": 5,
+        "next": [
+          "amsterdam",
+          "lisbon",
+          "newfoundland"
+        ],
+        "types": 4,
+        "within2": 5,
+        "reachable": 14
+      },
+      {
+        "f": "netherlands",
+        "id": "java",
+        "resource": "Sugar",
+        "dice": 9,
+        "rolls": 4,
+        "next": [
+          "malabar",
+          "spiceislands",
+          "ceylon"
+        ],
+        "types": 4,
+        "within2": 5,
+        "reachable": 14
+      },
+      {
+        "f": "portugal",
+        "id": "brazil",
+        "resource": "Timber",
+        "dice": 5,
+        "rolls": 4,
+        "next": [
+          "lisbon",
+          "caribbean",
+          "potosi"
+        ],
+        "types": 4,
+        "within2": 5,
+        "reachable": 14
+      },
+      {
+        "f": "spain",
+        "id": "mexico",
+        "resource": "Silver",
+        "dice": 8,
+        "rolls": 5,
+        "next": [
+          "caribbean",
+          "peru",
+          "canton"
+        ],
+        "types": 4,
+        "within2": 5,
+        "reachable": 14
+      }
+    ],
+    "minDistance": [
+      7.236131529139016,
+      23.826121788644027
+    ]
+  }
+}

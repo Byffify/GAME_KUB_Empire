@@ -1,0 +1,5 @@
+Historical faction flags, Wikimedia Commons, all "Public domain" (license checked via the Commons API, 2026-12-14):
+spain.svg        File:Flag_of_Cross_of_Burgundy.svg
+england.svg      File:Flag_of_England.svg
+portugal.svg     File:Flag_of_Portugal_(1578).svg
+netherlands.svg  File:Prinsenvlag.svg

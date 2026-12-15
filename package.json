@@ -1,0 +1,41 @@
+{
+  "name": "empires-map",
+  "private": true,
+  "scripts": {
+    "map:template": "node tools/template.mjs",
+    "map:check": "node tools/check-map.mjs",
+    "backend:sync": "node tools/backend.mjs",
+    "premap:template": "npm run backend:sync",
+    "premap:check": "npm run backend:sync",
+    "premap:hex": "npm run backend:sync",
+    "prepreview": "npm run backend:sync",
+    "pretest": "npm run backend:sync",
+    "prestart": "npm run backend:sync",
+    "test": "node --test tests/*.test.mjs",
+    "dev": "node tools/dev.mjs",
+    "build": "npm run map:prepare && vite build",
+    "preview": "vite preview",
+    "map:prepare": "npm run backend:sync && node tools/prepare.mjs",
+    "predev": "npm run map:prepare",
+    "start": "node server/start.js",
+    "map:render": "node tools/render-islands.mjs",
+    "map:hex": "node tools/render-table.mjs",
+    "test:ui": "node tools/smoke.mjs"
+  },
+  "dependencies": {
+    "@fontsource/alegreya": "^5.3.1",
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/lilita-one": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
+    "@fontsource/pirata-one": "^5.3.1",
+    "lucide": "^1.91.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "prettier": "^3.10.3",
+    "vite": "^8.4.3"
+  },
+  "type": "module"
+}

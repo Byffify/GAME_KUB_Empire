@@ -1,0 +1,960 @@
+import { settings, spells } from "./game/systems.js";
+import { lanes } from "./game/map/board.mjs";
+import { offerData } from "./effects";
+import "@fontsource/lilita-one/latin-400.css";
+import "@fontsource/nunito/latin-800.css";
+import "@fontsource/nunito/latin-900.css";
+import "./style.css";
+import "./table.css";
+import "./release.css";
+import { animateHarbor } from "./scene/landing";
+import { arrangeLabels } from "./scene/hexBoard";
+import { effects, updateTrade } from "./effects";
+import { voiceButton, stopVoice, startVoice } from "./audio/voice";
+let angle = 0,
+  table = false,
+  unread = false;
+
+import * as ui from "./screens";
+import { B, tool, esc } from "./screens";
+import {
+  fresh,
+  command,
+  bot,
+  goods,
+  nations,
+  title,
+  ranking,
+} from "./game/voyage";
+import { terrain, chart } from "./scene/view";
+import {
+  play,
+  muted,
+  toggle,
+  speak,
+  fx,
+  ambient,
+  captainVoice,
+} from "./audio/player";
+const $ = (s) => document.querySelector(s),
+  app = $("#app"),
+  dialog = $("dialog");
+let room = null,
+  page = "home",
+  model,
+  previewed = false,
+  zoom = 1,
+  x = 0,
+  y = 0,
+  drag,
+  notice,
+  busy = false,
+  clock = 0,
+  invitation = new URLSearchParams(location.search).get("room") || "";
+let nick =
+  localStorage.captain || "Captain " + Math.floor(100 + Math.random() * 900);
+const positions = () => model?.points || chart;
+const session = () => JSON.parse(sessionStorage.voyage || "null");
+function notify(text) {
+  const node = $("#toast");
+  (dialog.open ? dialog : document.body).append(node);
+  node.textContent = text;
+  clearTimeout(notice);
+  notice = setTimeout(() => ($("#toast").textContent = ""), 3300);
+}
+function modal(h, body) {
+  dialog.classList.remove("preview");
+  document.querySelectorAll(".rollfx").forEach((el) => el.remove());
+  document.body.append($("#toast"));
+  $("#toast").textContent = "";
+  dialog.innerHTML = tool("close", "Close", "X") + "<h3>" + h + "</h3>" + body;
+  if (!dialog.open) {
+    dialog.showModal();
+    fx("ui-open");
+  }
+  dialog.scrollTop = 0;
+}
+async function api(data) {
+  const response = await fetch("/api/room", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.headers.get("Content-Type")?.includes("application/json"))
+    throw Error("Online server unavailable. Run npm start or try solo.");
+  const r = await response.json();
+  if (r.error) throw Error(r.error);
+  return r;
+}
+async function refresh() {
+  try {
+    const { rooms } = await api({ op: "list" });
+    if ($("#list")) $("#list").innerHTML = ui.list(rooms);
+  } catch {
+    $("#list") &&
+      ($("#list").textContent =
+        "Harbor offline. Check connection or play solo.");
+  }
+}
+function tick() {
+  if ($("time") && room?.game)
+    $("time").textContent =
+      Math.max(0, Math.ceil((room.game.deadline - Date.now() - clock) / 1000)) +
+      "s";
+}
+function render() {
+  const r = room;
+  document.body.className = page;
+  if (page === "home") {
+    app.innerHTML = ui.home(session());
+    animateHarbor();
+  }
+  if (page === "online") {
+    app.innerHTML = ui.online(nick, invitation);
+    refresh();
+  }
+  if (page === "lobby") app.innerHTML = ui.lobby(r);
+  if (page === "result") app.innerHTML = ui.result(r);
+  if (page === "board") {
+    if (!model?.live) model?.orient?.(angle);
+    app.innerHTML = ui.board(
+      { ...r, customMap: !!model?.wrap || model?.hex, paths: model?.paths },
+      positions(),
+      model?.wrap,
+    );
+    if (model) {
+      model.update?.(r.game);
+      $("#world").prepend(model.canvas);
+    }
+    if (!previewed) {
+      previewed = true;
+      terrain()
+        .then((m) => {
+          if (m) {
+            model = m;
+            if (page === "board") render();
+          }
+        })
+        .catch((err) => {
+          console.warn(err);
+          notify("Using the lightweight island map.");
+        });
+    }
+    $("#world").classList.toggle("hex", !!model?.hex);
+    $("#map").classList.toggle("tilted", table);
+    $("#world").classList.toggle("live", !!model?.live);
+    voiceButton();
+    document.querySelector("[data-a=chat]")?.classList.toggle("unread", unread);
+    pan();
+    tick();
+  }
+}
+function go(to) {
+  if (to !== page) {
+    document.querySelectorAll(".rollfx,.cargo-fx").forEach((el) => el.remove());
+    $("#toast").textContent = "";
+    dialog.close();
+    if (page === "board") stopVoice();
+    ambient(to === "board" ? "ocean" : to === "home" ? "wind" : null);
+    model?.reset?.();
+    angle = innerWidth < 700 ? 1 : 0;
+    table = false;
+    zoom = 1;
+    x = y = 0;
+    window.scrollTo(0, 0);
+  }
+  page = to;
+  render();
+}
+function show(r, oldGame) {
+  const prev = oldGame ?? room?.game;
+  room = r;
+  if (!r.solo) {
+    sessionStorage.voyage = JSON.stringify({ code: r.code, token: r.token });
+    clock = r.now - Date.now();
+  }
+  const s = r.game;
+  const to = !s ? "lobby" : s.over ? "result" : "board";
+  if (to === "result" && page !== "result") {
+    if (ranking(s)[0] === r.me && captainVoice(r.me, "victory")) fx("victory");
+    else play(ranking(s)[0] === r.me ? "win" : "lose");
+  }
+  if (
+    prev &&
+    s &&
+    (prev.turn !== s.turn ||
+      (dialog.querySelector("[data-a^=accept]") &&
+        !s.deals.some(
+          (o) =>
+            "accept:" + o.id ===
+            dialog.querySelector("[data-a^=accept]").dataset.a,
+        )))
+  )
+    dialog.close();
+  go(to);
+  if (to === "board") {
+    effects(prev, r);
+    import("./scene/captain")
+      .then(({ portrait }) =>
+        portrait(
+          r.me,
+          !prev
+            ? "Wave"
+            : prev.vp[r.me] < s.vp[r.me]
+              ? "Jump"
+              : prev.turn !== s.turn && s.turn === r.me
+                ? "Yes"
+                : "Idle",
+        ),
+      )
+      .catch(() => {});
+    if (prev && s.limit === s.round && prev.round !== s.round)
+      speak("final-round");
+    else if (prev && s.turn === r.me && prev.turn !== s.turn) speak("turn");
+    if (prev && s.discoveries.length > prev.discoveries.length) {
+      fx("discovery");
+      speak("discovery");
+    }
+    if (prev && s.hands[r.me].length > prev.hands[r.me].length) fx("card-draw");
+    if (prev && s.event !== prev.event && s.event?.includes("treasure")) {
+      fx("treasure");
+      speak("treasure");
+    }
+    if (
+      prev &&
+      s.log[0] !== prev.log[0] &&
+      s.log[0]?.endsWith("played Storm")
+    ) {
+      fx("storm");
+      speak("storm");
+    }
+  }
+  const received = s?.deals.find(
+    (o) => o.to === r.me && !prev?.deals?.some((x) => x.id === o.id),
+  );
+  if (to === "board" && received && !dialog.open) {
+    fx("notification");
+    incoming(received.id);
+  } else if (to === "board" && r.tutorial) lesson();
+  else if (to === "board" && !prev) play("start");
+  else if (s?.event && s.event !== prev?.event && to === "board")
+    notify(s.event);
+}
+let lost = false;
+async function send(op, extra = {}) {
+  if (busy && op !== "sync") return;
+  if (op !== "sync") busy = true;
+  const old = room;
+  try {
+    const r = await api({
+      op,
+      ...(op === "create" || op === "join" ? {} : session()),
+      rev: room?.rev,
+      ...extra,
+    });
+    if (op === "sync" && (room !== old || busy)) return;
+    if (r.chat?.at(-1)?.at !== old?.chat?.at(-1)?.at && old) {
+      old.chat = r.chat;
+      updateMessages(r.chat);
+    }
+    if (lost) {
+      lost = false;
+      document.body.removeAttribute("data-offline");
+      notify("Reconnected");
+    }
+    if (r.left) {
+      exit();
+      return;
+    }
+    if (
+      op === "sync" &&
+      old?.rev === r.rev &&
+      JSON.stringify(old.members) === JSON.stringify(r.members)
+    )
+      return;
+    if (op !== "sync") dialog.close();
+    if (extra.action) {
+      play(extra.action.type);
+      if (["accept", "decline"].includes(extra.action.type))
+        captainVoice(r.me, extra.action.type);
+      if (!["end", "roll"].includes(extra.action.type) && r.game?.log[0])
+        notify(r.game.log[0]);
+    }
+    show(r);
+  } catch (e) {
+    if (
+      ["Room not found", "Seat expired"].includes(e.message) &&
+      !["create", "join"].includes(op)
+    ) {
+      exit();
+      notify("Room closed or seat expired");
+      return;
+    }
+    if (op === "sync") {
+      if (!lost) notify("Connection lost. Retrying…");
+      lost = true;
+      document.body.dataset.offline = "Reconnecting…";
+    } else notify(e.message);
+  } finally {
+    if (op !== "sync") busy = false;
+  }
+}
+function exit() {
+  lost = false;
+  document.body.removeAttribute("data-offline");
+  stopVoice();
+  unread = false;
+  sessionStorage.removeItem("voyage");
+  room = null;
+  invitation = "";
+  history.replaceState({}, "", location.pathname);
+  dialog.close();
+  go("home");
+}
+function move(type, id = "", extra = {}) {
+  const action = { type, id, ...extra };
+  if (!room.solo) return send("play", { action });
+  try {
+    const s = room.game,
+      last = s.event;
+    const before = structuredClone(s);
+    command(s, room.me, action);
+    const text = s.log[0];
+    while (!s.over && s.turn !== room.me) bot(s);
+    dialog.close();
+    play(type);
+    show(room, before);
+    if (!s.over && type !== "roll")
+      notify(
+        s.event && s.event !== last
+          ? s.event
+          : type === "end"
+            ? "Round " + s.round + " · Supplies aboard"
+            : text,
+      );
+  } catch (e) {
+    notify(e.message);
+  }
+}
+function lesson() {
+  const s = room.game;
+  const tip = document.createElement("div");
+  tip.className = "lesson";
+  tip.textContent = s.delivered[0]
+    ? "Order delivered! End your turn to keep playing."
+    : !s.dice.length
+      ? "1 / 3 · Roll the dice to collect supplies."
+      : s.edges["lisbon--gold_coast"] == null
+        ? "2 / 3 · Open Build route on the order. Connect Lisbon to Gold Coast for free."
+        : "3 / 3 · Press Deliver now for 2 VP.";
+  $("#map").append(tip);
+}
+function incoming(id) {
+  const s = room.game,
+    o = s.deals.find((o) => o.to === room.me && (!id || o.id === +id));
+  if (!o) return dialog.close();
+  const ready = [o.from, o.to].includes(s.turn);
+  modal(
+    "Incoming trade",
+    "<p>" +
+      nations[o.from] +
+      " offers " +
+      o.qty +
+      " " +
+      ui.nameOf(o.give) +
+      " for " +
+      o.want +
+      " " +
+      ui.nameOf(o.take) +
+      ".</p>" +
+      B(
+        "accept:" + o.id,
+        ready ? "Accept" : "Wait for either turn",
+        "gold wide",
+        !ready,
+      ) +
+      B("counter:" + o.id, "Counter offer", "wide") +
+      B("decline:" + o.id, "Decline", "wide") +
+      B("trade", "All offers", "wide"),
+  );
+}
+function join(code) {
+  nick = $("#nick").value.trim();
+  if (!nick) return notify("Enter your captain name");
+  localStorage.captain = nick;
+  if (!code) return notify("Enter a room code");
+  send("join", { name: nick, code: code.toUpperCase() });
+}
+function updateMessages(messages = []) {
+  const feed = $("#feed");
+  if (!feed) {
+    unread = true;
+    document.querySelector("[data-a=chat]")?.classList.add("unread");
+    return;
+  }
+  feed.innerHTML =
+    messages
+      .map((m) => "<p><b>" + esc(m.name) + "</b> " + esc(m.text) + "</p>")
+      .join("") || "<p>Send your crew a message.</p>";
+  feed.scrollTop = feed.scrollHeight;
+}
+document.addEventListener("change", (e) => {
+  if (e.target.id === "partner") $("#qty").value = 1;
+  if (e.target.id === "mode")
+    $("#seconds").value = e.target.selectedIndex ? 45 : 180;
+  if (e.target.matches("#give,#take,#partner,#qty,#want")) updateTrade(room);
+});
+document.addEventListener("input", (e) => {
+  if (e.target.matches("#qty,#want")) updateTrade(room);
+});
+document.addEventListener("submit", async (e) => {
+  if (e.target.id === "message") {
+    e.preventDefault();
+    const input = $("#msg"),
+      message = input.value.trim();
+    if (!message) return;
+    try {
+      const r = await api({ op: "chat", ...session(), message });
+      input.value = "";
+      room.chat = r.chat;
+      updateMessages(r.chat);
+      input.focus();
+    } catch (e) {
+      notify(e.message);
+    }
+    return;
+  }
+  e.preventDefault();
+  if (e.target.id === "join") join($("#code").value.trim());
+});
+document.addEventListener("click", async (e) => {
+  const key = e.target.closest("[data-a]")?.dataset.a;
+  if (!key || drag?.moved || busy) return;
+  const [a, id, target] = key.split(":");
+  switch (a) {
+    case "close":
+      fx("ui-close");
+      dialog.close();
+      break;
+    case "home":
+      invitation = "";
+      history.replaceState({}, "", location.pathname);
+      go("home");
+      break;
+    case "online":
+      go("online");
+      break;
+    case "tutorial":
+      show({
+        solo: true,
+        tutorial: true,
+        me: 0,
+        members: [{ name: "You", seat: 0, online: true }],
+        game: fresh(),
+      });
+      break;
+    case "config":
+      modal("Voyage rules", ui.config(room));
+      break;
+    case "save": {
+      const config = settings({
+        quick: !!$("#mode").selectedIndex,
+        shuffle: !!$("#shuffle").selectedIndex,
+        seconds: +$("#seconds").value,
+      });
+      if (room.solo) {
+        room.config = config;
+        dialog.close();
+        render();
+      } else send("config", { config });
+      break;
+    }
+    case "hand":
+      modal("Cards & relics", ui.hand(room));
+      break;
+    case "spell":
+      if (id === "Storm")
+        modal(
+          "Choose a rival sea lane",
+          lanes
+            .filter(
+              (l) =>
+                room.game.edges[l.id] != null &&
+                room.game.edges[l.id] !== room.me &&
+                laneInfo(room.game, l.id).kind === "Sea",
+            )
+            .map((l) =>
+              B("storm:" + l.id, title(l.from) + " – " + title(l.to), "wide"),
+            )
+            .join("") || "<p>No rival sea lanes yet.</p>",
+        );
+      else
+        modal(
+          id,
+          "<p>" +
+            spells[id] +
+            "</p>" +
+            B("cast:" + id, "Play spell", "wide gold"),
+        );
+      break;
+    case "storm":
+      move("spell", "Storm", { target: id });
+      break;
+    case "cast":
+      move("spell", id);
+      break;
+    case "craft":
+    case "buy":
+      move(a, id);
+      break;
+    case "solo":
+      show({
+        solo: true,
+        me: 0,
+        members: [{ name: "You", seat: 0, online: true }],
+        game: null,
+      });
+      break;
+    case "resume":
+      send("sync");
+      break;
+    case "join":
+      join(id);
+      break;
+    case "refresh":
+      refresh();
+      break;
+    case "create":
+      nick = $("#nick").value.trim();
+      if (!nick) return notify("Enter your captain name");
+      localStorage.captain = nick;
+      modal(
+        "Create room",
+        "<p>Public rooms appear in the harbor. Private rooms require your invite or code.</p>" +
+          B("host:public", "Public room", "gold wide") +
+          B("host:private", "Private room", "wide"),
+      );
+      break;
+    case "host":
+      send("create", { hidden: id === "private", name: nick });
+      break;
+    case "seat":
+      captainVoice(+id, "select");
+      if (room.solo) {
+        room.me = +id;
+        room.members[0].seat = +id;
+        render();
+      } else send("seat", { seat: +id });
+      break;
+    case "copy": {
+      if (["127.0.0.1", "localhost"].includes(location.hostname)) {
+        modal(
+          "Local room",
+          "<p>Room " +
+            room.code +
+            " runs on this computer. Use a second browser here, or start the game server and open its LAN address before inviting another device.</p>" +
+            B("close", "Got it", "wide"),
+        );
+        break;
+      }
+      const link = location.origin + "/?room=" + room.code;
+      try {
+        await navigator.clipboard.writeText(link);
+        notify("Invite copied · " + room.code);
+      } catch {
+        modal("Invite crew", '<input readonly value="' + esc(link) + '">');
+      }
+      break;
+    }
+    case "ready":
+      captainVoice(room.me, "ready");
+      send("ready");
+      break;
+    case "start":
+      if (room.solo) {
+        room.tutorial = false;
+        room.game = fresh(room.me, room.config);
+        show(room);
+      } else send("start");
+      break;
+    case "return":
+      if (room.solo) {
+        room.game = null;
+        show(room);
+      } else send("return");
+      break;
+    case "sound":
+      if (page === "online") {
+        nick = $("#nick").value;
+        invitation = $("#code").value;
+      }
+      toggle();
+      render();
+      if (dialog.open) dialog.close();
+      notify(muted ? "Sound off" : "Sound on");
+      break;
+    case "settings":
+      modal(
+        "Settings",
+        B("sound", muted ? "Sound · Off" : "Sound · On", "wide") +
+          B("test", "Test narrator", "wide") +
+          B("fullscreen", "Toggle fullscreen", "wide"),
+      );
+      break;
+    case "test":
+      if (muted) notify("Turn on sound first");
+      else play("test");
+      break;
+    case "fullscreen":
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch {
+        notify("Fullscreen unavailable");
+      }
+      break;
+    case "guide":
+      modal(
+        "How to play",
+        `<p>Reach 8 VP or lead after 10 rounds. Ties favor cargo, then turn order. Your home port is worth 1 VP.</p><h4>01 · Roll</h4><p>Matching ports produce for every captain. Roll 7 to draw a spell or 12 to draw and produce. Open your captain panel to play one spell per turn or craft a unique relic for 1 VP. Quick Voyage ends at 5 VP or 5 rounds. Each new round adds timber, silver and sugar or spice.</p><h4>02 · Chart a route</h4><p>Tap the order to see your next route. Build the full route or one segment. Finish it before delivery. Two unfinished routes per nation. Use the pin button to find the destination. Extend from home using your own lines. Portugal’s first segment each turn is free. Rival ports stop onward travel.</p><h4>03 · Deliver or settle</h4><p>Connect to the contract and pay the cargo for 2 VP. No port required. Ports earn 1 VP. Cape, Peru and Spice Islands award 1 extra on first settlement. Colonies double output.</p><h4>04 · Negotiate</h4><p>Exchange cargo at the bank after rolling. Negotiate at any time. For a player trade to settle it must be either partner’s turn. Once per turn you may raid an adjacent port or block a rival route for the round. Select End turn to pass.</p>`,
+      );
+      break;
+    case "pause":
+      modal(
+        "Voyage menu",
+        "<p>" +
+          (room.solo
+            ? "Solo voyage"
+            : "Room " + room.code + " · Online clock continues") +
+          "</p>" +
+          B("close", "Resume", "gold wide") +
+          B("settings", "Settings", "wide") +
+          B("leave", "Leave voyage", "wide"),
+      );
+      break;
+    case "leave":
+      if (page === "board")
+        modal(
+          "Leave voyage?",
+          (room.solo
+            ? "Progress will be lost."
+            : "A bot will take your seat.") +
+            B("exit", "Leave voyage", "red wide") +
+            B("close", "Stay", "wide"),
+        );
+      else if (page === "result" || page === "lobby") {
+        if (room.solo) exit();
+        else send("leave");
+      }
+      break;
+    case "exit":
+      if (room.solo) exit();
+      else send("leave");
+      break;
+    case "receipt": {
+      if (!room?.receipt) break;
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify(room.receipt, null, 2)], {
+          type: "application/json",
+        }),
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "match-" + room.game.matchId + ".json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      break;
+    }
+    case "log":
+      modal(
+        "Ship’s log",
+        ui.standings(room) +
+          "<h4>Recent events</h4>" +
+          (room.game.log.map((t) => "<p>" + esc(t) + "</p>").join("") ||
+            "No entries yet."),
+      );
+      break;
+    case "roll":
+    case "end":
+      move(a);
+      break;
+    case "accept":
+    case "decline":
+    case "cancel":
+      move(a, "", { deal: +id });
+      break;
+    case "mic": {
+      const auth = session();
+      await startVoice(
+        (data) => api({ op: "voice", ...auth, ...data }),
+        notify,
+        () => page === "board" && auth.token === session()?.token,
+      );
+      break;
+    }
+    case "chat":
+      unread = false;
+      e.target.closest("button").classList.remove("unread");
+      modal(
+        "Room chat",
+        '<div id="feed" aria-live="polite"></div><form id="message"><input id="msg" placeholder="Message your crew" maxlength="180" aria-label="Message"><button class="gold">Send</button></form>',
+      );
+      updateMessages(room.chat);
+      $("#msg").focus();
+      break;
+    case "rotate":
+      if (model?.live) {
+        model.orbit(Math.PI / 2);
+        pan();
+        break;
+      }
+      angle = (angle + 1) % 4;
+      x = y = 0;
+      zoom = 1;
+      render();
+      break;
+    case "table":
+      table = !table;
+      model?.tilt?.(table);
+      render();
+      break;
+    case "collection":
+      modal("Cargo collection", ui.collection(room, +id));
+      break;
+    case "trade":
+      captainVoice(room.me, "trade");
+      modal("Trade cargo", ui.trade(room));
+      updateTrade(room);
+      break;
+    case "incoming":
+      incoming(id);
+      break;
+    case "counter": {
+      const o = room.game.deals.find((x) => x.id === +id);
+      if (!o) return dialog.close();
+      modal("Counter offer", ui.trade(room));
+      for (const [k, v] of Object.entries({
+        partner: o.from,
+        give: o.take,
+        take: o.give,
+        qty: o.want,
+        want: o.qty,
+      }))
+        $("#" + k).value = v;
+      updateTrade(room);
+      break;
+    }
+    case "offer":
+      move("trade", "", offerData());
+      break;
+    case "quick":
+      move("deliver", id);
+      break;
+    case "locate": {
+      dialog.close();
+      if (model?.live) {
+        focusSite(id);
+        break;
+      }
+      const [u, v] = positions()[id];
+      const world = $("#world");
+      x = (0.5 - u / 100) * world.offsetWidth;
+      y = (0.55 - v / 100) * world.offsetHeight;
+      pan();
+      $(".pin.target").animate(
+        [{ filter: "brightness(1.65)" }, { filter: "brightness(1)" }],
+        { duration: 550, iterations: 2 },
+      );
+      break;
+    }
+    case "order":
+    case "actions":
+    case "city":
+      if (id)
+        ambient(
+          room.game.colonies[id]
+            ? "village"
+            : room.game.ports[id] != null
+              ? "harbor"
+              : room.game.production[id]?.[0] === 0
+                ? "forest"
+                : "ocean",
+        );
+      modal(
+        id ? title(id) : "Fleet actions",
+        ui.actions({ ...room, points: positions() }, id, a === "order"),
+      );
+      break;
+    case "do":
+      if (id === "attack") modal("Confirm raid", ui.raid(room, target));
+      else if ((id === "port" || id === "colony") && model?.live) {
+        focusSite(target);
+        model.preview(target, id);
+        modal(
+          id === "port" ? "Build port" : "Upgrade colony",
+          "<p>" +
+            title(target) +
+            " · " +
+            (id === "port"
+              ? "1 Timber, 1 Silver, 1 Sugar, 1 Spice · +1 VP"
+              : "2 Sugar, 3 Gold · +1 yield") +
+            "</p>" +
+            B(
+              "confirm:" + id + ":" + target,
+              "Confirm construction",
+              "gold wide",
+            ) +
+            B("close", "Cancel", "wide"),
+        );
+        dialog.classList.add("preview");
+      } else move(id, target);
+      break;
+    case "confirm":
+      move(id, target);
+      break;
+    case "raid":
+      move("attack", id);
+      break;
+    case "plus":
+    case "minus":
+    case "center":
+      if (a === "center") {
+        model?.reset?.();
+        table = false;
+        zoom = 1;
+        x = y = 0;
+      } else zoom *= a === "plus" ? 1.2 : 1 / 1.2;
+      pan();
+      break;
+  }
+});
+function focusSite(id) {
+  zoom = Math.max(zoom, 1.65);
+  pan();
+  const [u, v] = positions()[id],
+    el = $("#world");
+  x = (0.43 - u / 100) * el.offsetWidth;
+  y = (0.47 - v / 100) * el.offsetHeight;
+  pan();
+}
+function pan() {
+  const map = $("#map"),
+    world = $("#world");
+  if (!map) return;
+  zoom = Math.max(1, Math.min(3, zoom));
+  const portrait = model?.live
+    ? map.clientHeight > map.clientWidth
+    : model?.hex && angle % 2;
+  const inset = portrait && map.clientWidth < 600 ? 24 : 0;
+  const compact = model?.live && innerHeight <= 530 && innerWidth > innerHeight;
+  const w = compact
+      ? Math.max(map.clientWidth, 615) * zoom
+      : (portrait
+          ? Math.max(335, Math.min(map.clientWidth, map.clientHeight * 0.66))
+          : Math.max(
+              Math.min(map.clientWidth, map.clientHeight * 2.32),
+              900,
+              map.clientHeight * 1.52,
+            )) * zoom,
+    h = compact
+      ? Math.max(210, map.clientHeight) * zoom
+      : (portrait
+          ? Math.max(map.clientHeight, 500)
+          : Math.max(map.clientHeight, 470, w / zoom / 2.32)) * zoom;
+  const clamp = (v, n) => (n <= 0 ? 0 : Math.min(n, Math.max(-n, v)));
+  x = clamp(x, (w - map.clientWidth) / 2);
+  y = clamp(y, (h - map.clientHeight) / 2);
+  Object.assign(world.style, {
+    width: w + "px",
+    height: h + "px",
+    transform:
+      "translate(calc(-50% + " +
+      x +
+      "px),calc(-50% + " +
+      (y - inset) +
+      "px))" +
+      (table && !model?.live
+        ? " perspective(1900px) rotateX(22deg) scale(.90)"
+        : ""),
+  });
+  if (model?.live) {
+    model.fit(world, w, h);
+    return;
+  }
+  if (model?.hex && world.dataset.measure !== w + "-" + h) {
+    arrangeLabels(world, model.points);
+    world.dataset.measure = w + "-" + h;
+  }
+}
+window.onresize = pan;
+window.addEventListener("contextmenu", (e) => {
+  if (e.target.closest(".live")) e.preventDefault();
+});
+window.onpointerdown = (e) => {
+  if (e.target.closest("#world"))
+    drag = {
+      orbit: model?.live && (e.button === 2 || e.shiftKey || zoom === 1),
+      u: e.clientX,
+      v: e.clientY,
+      x,
+      y,
+    };
+};
+window.onpointermove = (e) => {
+  if (!drag || !e.buttons) return;
+  const dx = e.clientX - drag.u,
+    dy = e.clientY - drag.v;
+  if (Math.hypot(dx, dy) > 5) {
+    drag.moved = true;
+    if (drag.orbit) {
+      model.orbit(-dx * 0.008, dy * 0.005);
+      drag.u = e.clientX;
+      drag.v = e.clientY;
+      pan();
+      return;
+    }
+    x = drag.x + dx;
+    y = drag.y + dy;
+    pan();
+  }
+};
+window.onpointerup = () => setTimeout(() => (drag = null), 0);
+window.onpointercancel = () => (drag = null);
+window.onwheel = (e) => {
+  if (!dialog.open && e.target.closest("#world")) {
+    zoom *= e.deltaY < 0 ? 1.1 : 0.91;
+    pan();
+  }
+};
+dialog.addEventListener("close", () => {
+  if (dialog.classList.contains("preview")) {
+    dialog.classList.remove("preview");
+    model?.preview?.();
+  }
+  if (page === "board") ambient("ocean");
+});
+document.addEventListener(
+  "pointerdown",
+  () => {
+    if (page === "home") speak("intro");
+  },
+  { once: true },
+);
+let syncing = false;
+setInterval(async () => {
+  tick();
+  if (room && !room.solo && !busy && !syncing) {
+    syncing = true;
+    await send("sync");
+    syncing = false;
+  }
+}, 900);
+setInterval(() => {
+  if (page === "online" && !dialog.open) refresh();
+}, 6000);
+if (invitation) go("online");
+else if (session()) {
+  render();
+  send("sync");
+} else render();

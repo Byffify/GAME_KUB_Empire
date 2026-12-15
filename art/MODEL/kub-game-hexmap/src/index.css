@@ -1,0 +1,5 @@
+html, body, #root { margin: 0; height: 100%; background: #0d0b09; font-family: system-ui, sans-serif; }
+.chain-pill { position: fixed; top: 12px; left: 12px; padding: 6px 12px; border-radius: 999px; background: #1c1712cc; color: #f4ead2; font-size: 12px; }
+.camera-bar { position: fixed; top: 12px; right: 12px; display: flex; gap: 6px; }
+.camera-bar button { font: 700 11px ui-monospace, monospace; letter-spacing: .04em; text-transform: uppercase; color: #f2dfb4; background: #1c1712e6; border: 1px solid #8a6a2f; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+.camera-bar button.on { border-color: #f2c14e; color: #fff3d0; box-shadow: 0 0 0 1px #f2c14e inset; }

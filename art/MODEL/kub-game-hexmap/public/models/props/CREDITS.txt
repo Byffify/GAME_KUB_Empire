@@ -1,0 +1,4 @@
+treasure-trunk.glb  "Treasure trunk" by Jeremy (Poly Pizza, id 9sYjmY44GaD)
+dice-set.glb        "dice set" by Jeremy Eyring (Poly Pizza, id 2pU6Ie7DcmX)
+Poly Pizza models from Google Poly are usually CC-BY 3.0: attribution required.
+Check each model's page on poly.pizza for its exact licence before release.

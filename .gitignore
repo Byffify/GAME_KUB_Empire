@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.blend[0-9]*
+.env
+.env.*
+
+public/scene.json
+release/
+src/game/backend.generated.mjs

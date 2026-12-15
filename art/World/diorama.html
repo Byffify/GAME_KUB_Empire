@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แผนที่โลก · ภาพจำลอง</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#092b39;color:#ffedc6;font:16px Tahoma,sans-serif;display:flex;flex-direction:column;height:100dvh}
+header,nav,div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{justify-content:space-between;padding:14px 18px}button,a{color:#f6f7e5;background:#174451;border:1px solid #476875;border-radius:8px;padding:8px 12px;font:inherit;text-decoration:none;cursor:pointer}button:hover,a:hover{background:#246071}button[aria-pressed=true]{background:#ffd48a;color:#163540}
+main{flex:1;overflow:auto;display:grid;align-items:center;justify-items:center}img{display:block;cursor:zoom-in}footer{padding:10px 18px;color:#c2e2e2;font-size:14px}
+</style>
+<header><nav></nav><div><button id="smaller" aria-label="ย่อ">−</button><button id="fit">พอดีจอ</button><button id="larger" aria-label="ขยาย">+</button><a id="raw" target="_blank">เปิดภาพเต็ม</a></div></header>
+<main><img alt="ภาพจำลองแผนที่"></main>
+<footer>คลิกที่เมืองเพื่อซูม • เลื่อนดูภาพด้วยแถบเลื่อนหรือสองนิ้ว • สีสะพานเป็นตัวอย่างสำหรับตรวจแบบ</footer>
+<script>
+const menu=document.querySelector('nav'),area=document.querySelector('main'),photo=document.querySelector('img')
+const views={'world-diorama':'ภาพรวม','europe':'ยุโรป','north':'อเมริกาเหนือ','americas':'อเมริกาใต้','africa':'แอฟริกา','east':'เอเชีย','world':'แปลนเส้นทาง'}
+let scale=1
+function resize(level,x=area.clientWidth/2,y=area.clientHeight/2){
+ if(!photo.naturalWidth)return
+ const bounds=photo.getBoundingClientRect(),windowRect=area.getBoundingClientRect()
+ const fx=(x+windowRect.left-bounds.left)/bounds.width,fy=(y+windowRect.top-bounds.top)/bounds.height
+ scale=Math.max(1,Math.min(8,level))
+ const width=Math.min(area.clientWidth,area.clientHeight*photo.naturalWidth/photo.naturalHeight)
+ photo.style.width=Math.floor(width*scale)+'px'
+ photo.style.cursor=scale>=8?'zoom-out':'zoom-in'
+ area.scrollTo(photo.width*fx-x,photo.height*fy-y)
+}
+for(const [key,name] of Object.entries(views)){
+ const b=document.createElement('button')
+ b.textContent=name;menu.append(b)
+ b.onclick=()=>{
+  for(const el of menu.children)el.setAttribute('aria-pressed',el===b)
+  photo.alt=name
+  document.getElementById('raw').href=photo.src=key+'.png'
+ }
+}
+photo.onload=()=>resize(1)
+photo.onclick=e=>{const r=area.getBoundingClientRect();resize(scale>=8?1:scale*2,e.clientX-r.left,e.clientY-r.top)}
+document.getElementById('smaller').onclick=()=>resize(scale/1.5)
+document.getElementById('larger').onclick=()=>resize(scale*1.5)
+document.getElementById('fit').onclick=()=>resize(1)
+window.onresize=()=>resize(1)
+menu.firstChild.click()
+</script></html>
