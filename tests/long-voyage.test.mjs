@@ -69,3 +69,22 @@ test("Long Voyage schedules four round events and preserves Classic rules", () =
   assert.equal(classic.goal, 8);
   assert.equal(classic.limit, 10);
 });
+test("short modes announce the early supply event and grant each seat one Timber", () => {
+  for (const quick of [false, true]) {
+    const state = fresh(0, { quick });
+    for (let i = 0; i < 3; i++) {
+      state.dice = [2, 3];
+      end(state);
+    }
+    const before = state.cargo.map((row) => row[0]);
+    state.dice = [2, 3];
+    end(state);
+    assert.equal(state.worldEvent.round, 2);
+    assert.equal(state.worldEvent.title, "Supply ships arrive");
+    // First seat also receives the ordinary start-of-turn cargo.
+    assert.deepEqual(
+      state.cargo.map((row) => row[0]),
+      before.map((n, i) => n + (i === 0 ? 2 : 1)),
+    );
+  }
+});

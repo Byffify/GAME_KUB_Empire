@@ -1194,3 +1194,427 @@ dialog code {
     flex: 1 0 100%;
   }
 }
+/* Use dark text on cream controls even inside the dark lobby shell. */
+.lobby .lobby-ref .sheet .ruleset button,
+.lobby .lobby-ref .sheet .chain-strip button,
+.lobby .lobby-ref .sheet .lobby-chat button,
+.lobby .lobby-ref .sheet .compact-link {
+  color: #15384d;
+  background: #fff2d4;
+  border: 1px solid #be9b60;
+}
+.lobby .lobby-ref .sheet .ruleset button {
+  max-width: min(100%, 480px);
+  font-size: 1rem;
+  line-height: 1.35;
+}
+.lobby-ref .chain-strip small {
+  color: #e1e9ec;
+}
+.lobby-ref .compact-link {
+  padding: 0.25rem 0.6rem;
+  min-height: 30px;
+}
+.lobby-chat {
+  margin: 8px auto;
+  max-width: 330px;
+}
+.room-chat {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 9px;
+  color: #16394d;
+  background: #fff1cf;
+  border-color: #c4a067;
+}
+.room-chat.unread {
+  outline: 2px solid #ffc963;
+}
+.crew-menu .choice {
+  color: #193b4c;
+  display: grid;
+  grid-template-columns: 38px 1fr auto;
+  gap: 8px;
+}
+.crew-menu .choice img {
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 50%;
+  background: #214457;
+}
+.crew-menu .choice small {
+  display: block;
+}
+.chat-sheet .comms-note {
+  color: #f0e1bf;
+  font-size: 0.86rem;
+}
+.results-summary {
+  width: min(100%, 645px);
+  margin: 0 auto;
+  padding: clamp(12px, 3vw, 30px);
+  color: #193649;
+}
+.results-hero {
+  background: #153a53;
+  color: #fff0cb;
+  border-radius: 9px;
+  padding: 14px;
+  text-align: center;
+}
+.results-hero span {
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+.results-hero h1 {
+  font:
+    900 clamp(1.65rem, 5vw, 2.85rem) "Cinzel",
+    Georgia,
+    serif;
+  margin: 6px 0 4px;
+}
+.results-hero p {
+  margin: 0;
+  color: #ffdfa0;
+}
+.result-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+.result-stats > div {
+  display: grid;
+  text-align: center;
+  background: #fff6df;
+  border: 1px solid #d3b588;
+  border-radius: 8px;
+  padding: 7px 3px;
+}
+.result-stats strong {
+  font-size: 1.22rem;
+}
+.result-stats small {
+  color: #3d5260;
+}
+.rank-list {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 13px;
+}
+.rank-line {
+  display: grid;
+  grid-template-columns: 20px 25px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  background: #ecdbb7;
+  border: 1px solid #d2b78a;
+  border-radius: 6px;
+  padding: 7px 9px;
+}
+.rank-line.your-rank {
+  background: #fbda88;
+  border-color: #b58140;
+}
+.rank-line small {
+  font-size: 0.66rem;
+  margin-left: 4px;
+  color: #52402c;
+}
+.result-details {
+  margin-top: 12px;
+  border: 1px solid #c3a474;
+  border-radius: 7px;
+  padding: 8px;
+}
+.result-details summary {
+  cursor: pointer;
+  font-weight: 800;
+}
+.results-summary .exit-result {
+  font-size: 0.9rem;
+}
+.event-sheet,
+.build-sheet {
+  background: #fff3d8;
+  color: #19394d;
+  border: 2px solid #c19d64;
+}
+.active-event,
+.build-intro,
+.trade-explainer {
+  background: #ebd7ad;
+  color: #19394d;
+  border-radius: 7px;
+  padding: 9px 11px;
+}
+.active-event h4,
+.active-event p {
+  margin: 5px 0;
+}
+.world-event.upcoming-event {
+  background: #153a54;
+  color: #fff0cb;
+  padding: 5px 8px;
+}
+.world-event.upcoming-event small {
+  color: #efdaa9;
+}
+.world-event:not(.upcoming-event) {
+  animation: event-appear 0.38s ease-out;
+  border: 2px solid #b67e36;
+}
+@keyframes event-appear {
+  from {
+    translate: 0 -7px;
+    opacity: 0.2;
+  }
+  to {
+    translate: 0 0;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .world-event {
+    animation: none !important;
+  }
+}
+.build-section {
+  border-top: 1px solid #c3aa80;
+  margin-top: 12px;
+  padding-top: 9px;
+}
+.build-section h4,
+.build-section p {
+  margin: 0 0 4px;
+}
+.build-section .choice {
+  margin-top: 5px;
+}
+.build-section .choice:disabled {
+  opacity: 1;
+  background: #ecdfc3;
+  color: #3d4e53;
+  box-shadow: none;
+}
+.build-price {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  color: #234051;
+}
+.build-price span,
+.build-help span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.build-price svg,
+.build-help svg {
+  width: 17px;
+  height: 17px;
+}
+.build-help {
+  display: block;
+  color: #854017;
+}
+.trade-sheet .trade-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.trade-explainer {
+  font-size: 0.9rem;
+  margin: 0 0 10px;
+}
+.trade-stock {
+  grid-column: 1/-1;
+  color: #3d515b;
+}
+.bank-trade .trade-step {
+  display: none;
+}
+.bank-trade .trade-quantity {
+  display: block;
+}
+.bank-trade .trade-quantity input {
+  background: #fff7e6;
+  color: #163c52;
+  opacity: 1;
+  font-size: 1.15rem;
+}
+.bank-trade #deal {
+  display: none;
+}
+@media (max-width: 740px) {
+  .room-chat {
+    min-height: 30px;
+    padding: 3px 6px;
+  }
+  .room-chat span {
+    font-size: 0.73rem;
+  }
+  .world-event.upcoming-event {
+    max-width: 135px;
+  }
+  .trade-sheet .trade-fields {
+    gap: 6px;
+  }
+  .rank-line {
+    font-size: 0.92rem;
+  }
+}
+@media (max-width: 360px) {
+  .room-chat span {
+    display: none;
+  }
+}
+.lobby-ref .sheet .ruleset {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  background: #12334a;
+  border: 1px solid #bd9f69;
+  border-radius: 8px;
+  padding: 8px 12px;
+  text-align: left;
+}
+.lobby-ref .rules-summary {
+  display: grid;
+  gap: 2px;
+}
+.lobby-ref .rules-summary small {
+  color: #f2e4c8;
+}
+.lobby-ref .sheet .ruleset button {
+  width: auto;
+  margin: 0;
+  padding: 6px 11px;
+  min-height: 36px;
+}
+.lobby-extras {
+  text-align: left;
+  margin-top: 14px;
+}
+.lobby-extras summary {
+  cursor: pointer;
+  font-weight: 800;
+  color: #fae7bc;
+}
+.wallet-entry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  background: #12344b;
+  border: 1px solid #d7b36e;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-top: 16px;
+}
+.wallet-entry strong,
+.wallet-entry small {
+  display: block;
+}
+.wallet-entry strong {
+  color: #ffe2a0;
+}
+.wallet-entry small {
+  color: #e5eef2;
+  line-height: 1.3;
+}
+.wallet-emblem {
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+  background: #f7d98e;
+  color: #16364b;
+  border-radius: 9px;
+}
+.lobby .wallet-entry .wallet-open {
+  color: #1a3544;
+  background: #fae2a7;
+  border: 1px solid #cfa66e;
+  min-height: 37px;
+  padding: 5px 13px;
+}
+dialog.wallet-sheet {
+  width: min(460px, calc(100vw - 22px));
+  border: 2px solid #c59e5f;
+  color: #17394c;
+  background: #fcf0d5;
+}
+.wallet-network {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.wallet-network span {
+  background: #1c445c;
+  color: #fff3d4;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  padding: 4px 8px;
+}
+.wallet-address {
+  display: block;
+  color: #304d60;
+  overflow-wrap: anywhere;
+  margin: 6px 0 10px;
+  font-size: 0.8rem;
+}
+.wallet-amounts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.wallet-amounts > div {
+  display: grid;
+  gap: 3px;
+  border: 1px solid #cba873;
+  background: #fff8e7;
+  border-radius: 8px;
+  padding: 9px;
+}
+.wallet-amounts small {
+  font-size: 0.82rem;
+  color: #475a65;
+}
+.wallet-amounts strong {
+  font-size: clamp(1.12rem, 4vw, 1.55rem);
+  overflow-wrap: anywhere;
+}
+.wallet-note,
+.wallet-disclosure {
+  font-size: 0.87rem;
+  color: #304a5c;
+}
+.wallet-buttons,
+.wallet-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wallet-disclosure {
+  border-top: 1px solid #cfb78b;
+  padding-top: 9px;
+  margin-top: 10px;
+}
+@media (max-width: 420px) {
+  .wallet-entry {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .lobby .wallet-entry .wallet-open {
+    grid-column: 1/-1;
+    width: 100%;
+  }
+}

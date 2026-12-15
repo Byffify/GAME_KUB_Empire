@@ -165,6 +165,9 @@ export function planDelivery(s, p = s.turn, destination = contract(s)[0]) {
   return null;
 }
 
+export const eventRounds = (s) =>
+  s.long ? [3, 6, 9, 12] : s.quick ? [2] : [2, 5];
+
 function event(s) {
   const p = s.turn;
   const storm =
@@ -177,7 +180,11 @@ function event(s) {
         s.blocks[l.id] !== s.round,
     );
   let title, detail;
-  if (storm) {
+  if (s.round === 2) {
+    for (const stock of s.cargo) stock[0]++;
+    title = "Supply ships arrive";
+    detail = "Every captain receives 1 Timber immediately.";
+  } else if (storm) {
     s.blocks[storm.id] = s.round;
     title = "Sea storm";
     detail =
@@ -354,7 +361,7 @@ export function end(s) {
     }
     s.round++;
     if (!--s.left) next(s);
-    if (s.long ? [3, 6, 9, 12].includes(s.round) : s.round === 5) event(s);
+    if (eventRounds(s).includes(s.round)) event(s);
   }
   const stock = s.cargo[s.turn];
   if (s.round > 1) {

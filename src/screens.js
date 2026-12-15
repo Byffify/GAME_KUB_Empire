@@ -30,6 +30,7 @@ import {
   options,
   planDelivery,
   support,
+  eventRounds,
 } from "./game/voyage";
 import { homesFor } from "./game/engine.js";
 import { lanesFor } from "./game/map/board.mjs";
@@ -159,7 +160,7 @@ export function lobby(r) {
      );
    })
    .join("")}
- </div>${chainLobby(r)}${configuration(r, isHost)}<p class="quiet">${isHost && r.members.some((m, i) => i && !m.ready) ? "Waiting for other captains to ready up." : "You sail from " + title(homesFor(r.config)[r.me]) + (". First to " + (r.config?.long ? 10 : r.config?.quick ? 5 : 8) + " VP wins.")}</p>
+ </div>${configuration(r, isHost)}${r.solo ? `<p class="quiet">Practice with bots. ${B("online", "Play with friends", "compact-link")}</p>` : `<div class="lobby-chat">${B("chat", I("MessageCircle", 18) + " Room chat", "wide")}</div>`}<p class="quiet">${isHost && r.members.some((m, i) => i && !m.ready) ? "Waiting for other captains to ready up." : "You sail from " + title(homesFor(r.config)[r.me]) + (". First to " + (r.config?.long ? 10 : r.config?.quick ? 5 : 8) + " VP wins.")}</p>
  ${
    isHost
      ? B(
@@ -169,40 +170,73 @@ export function lobby(r) {
          r.members.some((m, i) => !m.online || (i && !m.ready)),
        )
      : B("ready", me.ready ? "Cancel ready" : "Ready up", "red wide")
- }`,
+ }
+ ${chainLobby()}`,
     ) +
     "</div>"
   );
 }
 export function result(r) {
   const s = r.game,
-    winner = ranking(s)[0],
+    ranks = ranking(s),
+    winner = ranks[0],
     host = r.members[0].seat === r.me;
-  const lastEvent = (s.chronicle ?? r.receipt?.chronicle ?? [])
-    .filter((e) => /storm|blockad|treasure|ceasefire|pirat/i.test(e.text))
-    .at(-1);
+  const place = ranks.indexOf(r.me) + 1;
+  const lastEvent = s.worldEvents?.at(-1);
   return `<div class="ref-screen result-ref" style="--chart:url('${chartBackdrop}')">
-    <header class="voyage-ribbon">${toy("star", 29)} End of match</header>
-    <main class="end-grid">
-      <section class="event-card"><h2>Voyage highlights</h2><div class="event-art">${toy("solo", 100)}</div>
-        <div class="end-paper">${
-          lastEvent
-            ? `<small>Round ${lastEvent.round}</small><h3>${esc(lastEvent.text)}</h3>`
-            : `<h3>${s.delivered.reduce((a, b) => a + b, 0)} contracts fulfilled</h3><p>Across ${s.round} rounds</p>`
-        }</div>
-      </section>
-      <section class="end-paper final-card">
-        <div class="voyage-ribbon">Expedition complete</div><h2>${nations[winner]} victory</h2>
-        ${standings(r)}
-        <section class="final-log"><h3>Ship’s chronicle</h3>
-          <p>${captain(r, winner)} led ${nations[winner]} with ${s.vp[winner]} VP. Your fleet delivered ${s.delivered[r.me]} contracts.</p>
-          ${B("log", "Read ship’s log", "wide")}
-          ${chainResult(r)}</section>
-        <div class="final-actions">${B("view-board", "View board", "wide")}
-        ${host ? B("return", r.solo ? "Play again" : "Return to lobby", "gold wide") : B("exit", "Main menu", "wide")}</div>
-        ${host ? B("exit", "Main menu", "exit-result") : ""}
-      </section>
+    <main class="end-paper results-summary">
+      <header class="results-hero"><span>Expedition complete · ${s.round} rounds</span>
+        <h1>${winner === r.me ? "You won" : nations[winner] + " wins"}</h1>
+        <p>${flag(winner)} ${nations[winner]} finished with ${s.vp[winner]} VP</p>
+      </header>
+      <div class="result-stats"><div><strong>#${place}</strong><small>Your rank</small></div>
+        <div><strong>${s.vp[r.me]} VP</strong><small>Your score</small></div>
+        <div><strong>${s.delivered[r.me]}</strong><small>Orders delivered</small></div></div>
+      <section aria-label="Final standings" class="rank-list">${ranks
+        .map(
+          (seat, i) => `
+        <div class="rank-line ${seat === r.me ? "your-rank" : ""}"><strong>${i + 1}</strong>${flag(seat)}
+        <span>${nations[seat]} ${seat === r.me ? "<small>YOU</small>" : ""}</span><b>${s.vp[seat]} VP</b></div>`,
+        )
+        .join("")}</section>
+      <div class="final-actions">
+        ${B("view-board", "View board", "wide")}
+        ${host ? B("return", r.solo ? "Play again" : "Return to lobby", "gold wide") : B("exit", "Main menu", "gold wide")}</div>
+      ${!host ? '<p class="quiet">The host can reopen this room for a rematch.</p>' : ""}
+      <details class="result-details"><summary>Match details & records</summary>
+        ${lastEvent ? `<p><b>Round ${lastEvent.round} · ${esc(lastEvent.title)}</b><br>${esc(lastEvent.detail)}</p>` : ""}
+        ${B("log", "Read ship’s log", "wide")}${chainResult(r)}</details>
+      ${host ? B("exit", "Main menu", "exit-result") : ""}
     </main></div>`;
+}
+
+export function eventsPanel(s) {
+  const active = s.worldEvent?.round === s.round;
+  const next = eventRounds(s).find((round) => round > s.round);
+  return `${
+    active
+      ? `<section class="active-event"><small>Round ${s.round} · Active event</small><h4>${esc(s.worldEvent.title)}</h4><p>${esc(s.worldEvent.detail)}</p></section>`
+      : `<p>${next ? "The next event starts when round " + next + " begins." : "All scheduled events for this voyage have happened."}</p>`
+  }
+    <p><strong>Event rounds</strong> ${eventRounds(s).join(" · ")}</p>
+    ${
+      (s.worldEvents ?? []).length
+        ? "<h4>Event history</h4>" +
+          s.worldEvents
+            .slice()
+            .reverse()
+            .map(
+              (e) =>
+                `<p><b>Round ${e.round} · ${esc(e.title)}</b><br>${esc(e.detail)}</p>`,
+            )
+            .join("")
+        : ""
+    }`;
+}
+export function crewPanel(r) {
+  return `<p>${r.solo ? "Solo practice uses bots. Human chat and trade are available in an online room." : "Talk to captains in this room or open their score and trade options."}</p>
+    <div class="crew-menu">${nations.map((nation, p) => B("captain:" + p, `<img src="/captain-${p}.webp" alt=""><span>${flag(p)} ${nation}<small>${captain(r, p)}</small></span><b>${r.game.vp[p]} VP</b>`, "choice")).join("")}</div>
+    ${r.solo ? "" : B("chat", I("MessageCircle", 18) + " Room chat", "gold wide")}`;
 }
 export function board(r, points, wrap) {
   const s = r.game,
@@ -287,9 +321,9 @@ export function board(r, points, wrap) {
   return `<header>${tool("pause", "Voyage menu", "Menu")}<div class="round">Round ${s.round}<small> / ${s.limit}</small></div>
  <strong>${flag(s.turn)} ${s.over ? "Expedition complete" : my ? "Your turn" : nations[s.turn] + "’s turn"}</strong>${r.solo ? "" : "<time></time>"}
  <div class="crew">${nations.map((name, i) => `<button type="button" data-a="captain:${i}" class="standing ${i === s.turn ? "active" : ""}" data-nation="${i}" title="${name} · ${captain(r, i)}"><img class="stand-portrait" src="/captain-${i}.webp" alt="" data-skin="${s.skinIds?.[i] ?? ""}"><span class="stand-name">${flag(i)}<span>${i === p ? "You" : name}</span></span><b>${toy("star", 17)}${s.vp[i]} VP</b></button>`).join("")}</div>
- <div class="right">${r.solo ? "" : tool("chat", "Room chat", "MessageCircle") + tool("mic", "Join voice chat", "MicOff")}${tool("log", "Scores & ship’s log", "NotebookText")}${sound()}${tool("guide", "Rules", "CircleHelp")}</div></header>
+ <div class="right">${tool("crew-panel", "Players & communication", "Users")}${r.solo ? "" : B("chat", I("MessageCircle", 18) + "<span>Chat</span>", "room-chat") + tool("mic", "Join voice chat", "MicOff")}${tool("log", "Scores & ship’s log", "NotebookText")}${sound()}${tool("guide", "Rules", "CircleHelp")}</div></header>
  <div class="table"><div id="map">
- ${s.worldEvent?.round === s.round ? `<button class="world-event" data-a="world-event">${I("Bell", 20)} <span><small>Round ${s.round} event</small><b>${esc(s.worldEvent.title)}</b><span class="event-detail">${esc(s.worldEvent.detail)}</span></span></button>` : ""}
+ ${s.worldEvent?.round === s.round ? `<button class="world-event" data-a="world-event">${I("Bell", 20)} <span><small>Round ${s.round} event</small><b>${esc(s.worldEvent.title)}</b><span class="event-detail">${esc(s.worldEvent.detail)}</span></span></button>` : !s.over ? `<button class="world-event upcoming-event" data-a="world-event">${I("Bell", 18)} <span><b>Events</b><small>${eventRounds(s).find((round) => round > s.round) ? "Next · Round " + eventRounds(s).find((round) => round > s.round) : "View history"}</small></span></button>` : ""}
  ${!s.over && !my && !r.members.some((m) => m.seat === s.turn && m.online) ? `<div class="bot-turn" role="status"><img src="/captain-${s.turn}.webp" alt=""><span><b>${nations[s.turn]}</b><small>Bot is taking its turn</small></span><i></i></div>` : ""}
 <div id="world"><svg class="roads" ${r.paths ? 'viewBox="0 0 100 100" preserveAspectRatio="none"' : ""}><defs><mask id="coast"><rect width="100%" height="100%" fill="white"/>${r.customMap ? "" : mask}</mask></defs><g mask="url(#coast)">${routes}</g></svg>${cities}</div>
  <div class="zoom">${r.paths ? tool("rotate", "Rotate board", "RotateCw") + tool("table", "Table view", "Layers") : ""}${tool("locate:" + dest, "Find destination", "MapPin")}${tool("plus", "Zoom in", "Plus")}${tool("minus", "Zoom out", "Minus")}${tool("center", "Reset map", "Maximize")}${tool("routes", "Show or hide full route network", "Layers")}</div></div>
@@ -301,24 +335,42 @@ export function board(r, points, wrap) {
    s.over
      ? B("back-result", "Back to results", "gold")
      : `${off?.to === p ? B("incoming", "Trade offer", "gold") : B("trade", toy("chest") + " Trade" + (s.deals.length ? " •" : ""), "")}
- ${B("actions", toy("build") + " Build", "", !my || !s.dice.length || !!off)}
+ ${B("actions", toy("build") + " Build", "")}
  ${B("relics", toy("chest", 22) + " Goods", "hud-relics")}
  ${B("sabotage", I("Swords", 20) + " Sabotage", "hud-sabotage", !my || !s.dice.length || !!off)}
  ${B(s.dice.length ? "end" : "roll", !my ? "Waiting…" : s.dice.length ? s.dice.join(" + ") + " · End turn" : toy("dice", 36) + " Roll dice", "red", !my)}`
  }</div></footer>`;
 }
-export function actions(r, id, orderOnly = false, sabotage = false) {
+export function construction(r, action, city) {
+  const s = r.game,
+    p = r.me,
+    block = s.turn !== p ? "Wait for your turn" : reason(s, action, city);
+  return `<section class="build-confirm"><h4>${title(city)}</h4><p>${action === "port" ? "Claim the port and earn +1 VP." : "Double the port’s base production."}</p>
+    <div class="offer-price">${cargoPrice(cost(s, action, city))}</div>
+    ${block ? `<p>${esc(block)}</p>` : ""}
+    ${B("confirm:" + action + ":" + city, "Confirm construction", "gold wide", !!block)}${B("close", "Cancel", "wide")}</section>`;
+}
+export function actions(
+  r,
+  id,
+  orderOnly = false,
+  sabotage = false,
+  buildOnly = false,
+) {
   const s = r.game,
     p = r.me,
     prod = s.production[id],
     q = s.ports[id];
-  const choice = (type, x, label) => {
+  const groups = { route: [], port: [], colony: [] };
+  const choice = (type, x, label, nested = false) => {
     const why = p !== s.turn ? "Wait for your turn" : reason(s, type, x);
-    const price =
-      cost(s, type, x)
-        .map((v, i) => (v ? v + " " + goods[i] : ""))
-        .filter(Boolean)
-        .join(" · ") || "Free";
+    const quote = cost(s, type, x);
+    const price = cargoPrice(quote) || "Free";
+    const missing = cargoPrice(
+      quote.map((n, i) => Math.max(0, n - s.cargo[p][i])),
+    );
+    const help =
+      why === "Insufficient cargo" && missing ? "Missing " + missing : why;
     let extra = "";
     if (type === "route") {
       const { kind, count, done, left } = laneInfo(s, x);
@@ -331,16 +383,20 @@ export function actions(r, id, orderOnly = false, sabotage = false) {
         "/" +
         count +
         ")";
-      if (left > 1) extra = choice("step", x, "Build one segment");
+      if (left > 1) extra = choice("step", x, "Build one segment", true);
     }
-    return (
+    const row =
       B(
         "do:" + type + ":" + x,
-        `${toy(type === "deliver" ? "chest" : type === "route" ? "solo" : "build", 28)}<span>${label}<small>${price}${why ? " — " + why : ""}</small></span>${I("ChevronRight", 16)}`,
+        `${toy(type === "deliver" ? "chest" : type === "route" ? "solo" : "build", 28)}<span>${label}<small class="build-price">${price}</small>${help ? `<small class="build-help">${help}</small>` : ""}</span>${I("ChevronRight", 16)}`,
         "choice",
         !!why,
-      ) + extra
-    );
+      ) + extra;
+    if (buildOnly && !nested && groups[type]) {
+      groups[type].push(row);
+      return "";
+    }
+    return row;
   };
   let html = id
     ? `<section class="city-brief">${prod ? `<span class="city-roll">${prod[1]}</span>` : ""}<p>${q != null ? nations[q] + (s.colonies[id] ? " colony" : " port") : "Unclaimed"} ${prod ? " · " + goods[prod[0]] + " on " + prod[1] : ""}</p>${B("focus:" + id, I("MapPin", 18) + " Focus city", "focus-city")}</section>`
@@ -385,7 +441,7 @@ export function actions(r, id, orderOnly = false, sabotage = false) {
         B("locate:" + id, I("MapPin", 18) + " Find on map", "wide")
       );
   }
-  if (!sabotage && (!id || id === contract(s)[0]))
+  if (!buildOnly && !sabotage && (!id || id === contract(s)[0]))
     html += choice(
       "deliver",
       contract(s)[0],
@@ -420,7 +476,7 @@ export function actions(r, id, orderOnly = false, sabotage = false) {
       html += choice("port", x, "Build port · " + title(x));
     if (!sabotage && owner === p && !s.colonies[x])
       html += choice("colony", x, "Colony · " + title(x));
-    if (owner != null && owner !== p && support(s, x, p))
+    if (!buildOnly && owner != null && owner !== p && support(s, x, p))
       html += choice(
         "attack",
         x,
@@ -434,6 +490,7 @@ export function actions(r, id, orderOnly = false, sabotage = false) {
   }
   for (const l of lanesFor(s))
     if (
+      !buildOnly &&
       (!id || [l.from, l.to].includes(id)) &&
       s.edges[l.id] != null &&
       s.edges[l.id] !== p &&
@@ -445,6 +502,22 @@ export function actions(r, id, orderOnly = false, sabotage = false) {
         l.id,
         "Block · " + title(l.from) + " – " + title(l.to),
       );
+  if (buildOnly)
+    return `<p class="build-intro">${s.turn !== p ? "Browse plans while another captain plays." : !s.dice.length ? "Roll first to build. You can check costs here now." : "Choose an option to build from your network."}</p>
+    ${[
+      [
+        "route",
+        "Routes & bridges",
+        "Connect to new ports and order destinations.",
+      ],
+      ["port", "New ports", "Settle a reachable city for +1 VP."],
+      ["colony", "Colonies", "Upgrade your port to double its output."],
+    ]
+      .map(
+        ([key, label, note]) =>
+          `<section class="build-section"><h4>${label}</h4><p>${note}</p>${groups[key].join("") || "<small>No available locations in your network.</small>"}</section>`,
+      )
+      .join("")}`;
   return html;
 }
 export function collection(r, i) {
@@ -492,33 +565,11 @@ const modeName = (c) =>
   c.long ? "Long Voyage" : c.quick ? "Quick Voyage" : "Classic";
 export function configuration(r, host) {
   const c = r.config || { seconds: 180 };
-  return (
-    '<div class="ruleset">' +
-    (host
-      ? B(
-          "config",
-          (c.spread ? "World · " : "Europe · ") +
-            modeName(c) +
-            " · " +
-            (c.long
-              ? "15 rounds / 10 VP"
-              : c.quick
-                ? "5 rounds / 5 VP"
-                : "10 rounds / 8 VP") +
-            "  /  " +
-            (r.solo ? "Solo" : c.seconds + "s") +
-            "  /  " +
-            (c.shuffle ? "Shuffled" : "Fixed") +
-            " · Edit",
-          "wide",
-        )
-      : modeName(c) +
-        " · " +
-        c.seconds +
-        "s · " +
-        (c.shuffle ? "Shuffled" : "Fixed")) +
-    "</div>"
-  );
+  const rounds = c.long ? 15 : c.quick ? 5 : 10;
+  const goal = c.long ? 10 : c.quick ? 5 : 8;
+  return `<div class="ruleset"><span class="rules-summary"><strong>${modeName(c)}</strong>
+    <small>${rounds} rounds · ${goal} VP · ${c.spread ? "World map" : "Europe"}</small></span>
+    ${host ? B("config", "Change rules", "wide") : ""}</div>`;
 }
 export function config(r) {
   const c = r.config || { seconds: 180 };
@@ -611,9 +662,48 @@ export function nationalCatalog(r) {
       })
       .join("")}</div>${B("legacy-relics", "Browse utility relics", "wide")}`;
 }
-function chainLobby(r) {
-  return `<section class="chain-strip"><div><b>KUB match record</b><small>${r.solo ? "Solo practice" : r.chain?.walletAvailable ? "Wallet rewards require binding before Start" : "Local records available · Wallet rewards offline"}</small></div>
-    ${B("skins", "Skin shop", "wide")}${B("leaderboard", "Leaderboard", "wide")}</section>`;
+function chainLobby() {
+  return `<section class="wallet-entry"><div class="wallet-emblem">${I("Wallet", 23)}</div>
+    <div><strong>KUB Wallet</strong><small>View your tKUB and CROWN balances · Testnet</small></div>
+    ${B("wallet", "Open wallet", "wallet-open")}</section>`;
+}
+export function walletBalances(state) {
+  const { status, address, kub, crown } = state;
+  const text = {
+    loading: "Checking your wallet…",
+    unavailable:
+      "Open this page in a browser with a compatible wallet extension.",
+    disconnected: "Connect a wallet to see your balances.",
+    rejected: "The wallet request was cancelled.",
+    "wrong-network": "Switch to KUB Testnet in your wallet, then refresh.",
+    error: "Could not read the wallet. Try again.",
+    connected:
+      kub == null || crown == null
+        ? "Some balances could not be loaded. You can retry."
+        : "Balances from your wallet provider.",
+  }[status];
+  const supported = status === "connected";
+  return `<div class="wallet-network"><b>KUB Testnet</b><span>${supported ? "Connected" : status === "wrong-network" ? "Wrong network" : "Balance viewer"}</span></div>
+    ${address ? `<code class="wallet-address" title="${esc(address)}">${esc(address)}</code>` : ""}
+    <div class="wallet-amounts">${[
+      ["tKUB", kub],
+      ["CROWN", crown],
+    ]
+      .map(
+        ([ticker, value]) => `
+      <div><small>${ticker}</small><strong>${value == null ? "—" : esc(value)}</strong></div>`,
+      )
+      .join("")}</div>
+    <p class="wallet-note" role="status">${text}</p>
+    <div class="wallet-buttons">
+      ${["disconnected", "rejected", "error"].includes(status) ? B("connect-wallet", "Connect wallet", "gold") : ""}
+      ${["connected", "wrong-network", "error"].includes(status) ? B("refresh-wallet", "Refresh balances", "") : ""}
+    </div>`;
+}
+export function walletPanel() {
+  return `<div id="wallet-balances">${walletBalances({ status: "loading" })}</div>
+    <p class="wallet-disclosure">Balance viewing is free. Match rewards and skin purchases are offline.</p>
+    <div class="wallet-links">${B("skins", "Preview skins", "")}${B("leaderboard", "Leaderboard", "")}</div>`;
 }
 function chainResult(r) {
   const c = r.receipt?.chain ?? { status: "off" };
@@ -643,7 +733,7 @@ export function skinShop(r, selected) {
   return `<div class="skin-preview" data-look="${list.indexOf(current)}"><img src="/captain-${r.me}.webp" alt="">
     <div><strong>${current.name}</strong><small>Skin #${current.id} · preview</small></div></div>
   <div class="skin-options">${list.map((s) => B("skin-preview:" + s.id, s.name, "")).join("")}</div>
-  ${B("connect-wallet", "Connect wallet", "gold wide", true)}<p>Purchasing and wallet connection will be available when the KUB shop is connected. Wallet rewards also require binding before the match starts.</p>
+  ${B("wallet", "View wallet balances", "gold wide")}<p>Skin previews are available now. Purchases and match rewards are offline.</p>
   <p class="quiet">Purchased skins cannot be transferred. KUB payments cannot be refunded.</p>`;
 }
 export function relicCatalog(r) {
@@ -724,6 +814,7 @@ export function trade(r, draft = {}) {
     </select>
   </fieldset>
   ${peers.length ? "" : '<p class="quiet">No other captains online. Bank exchanges are available after your roll.</p>'}
+  <p id="trade-explainer" class="trade-explainer"></p>
   <div class="trade-fields">${side("give", "You give")}${side("take", "You receive")}</div>
   <div id="deal"></div><p id="issue" role="status"></p>${B("offer", "Send offer", "gold wide")}
   ${peers.length ? `<details class="trade-chat"><summary>Negotiate with your crew</summary>${chatFeed()}</details>` : ""}`;

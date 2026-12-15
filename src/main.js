@@ -78,6 +78,9 @@ function modal(h, body) {
     "relic-sheet",
     "conflict-sheet",
     "chat-collapsed",
+    "build-sheet",
+    "event-sheet",
+    "wallet-sheet",
   );
   document.querySelectorAll(".rollfx").forEach((el) => el.remove());
   document.body.append($("#toast"));
@@ -532,23 +535,16 @@ document.addEventListener("click", async (e) => {
       $("#mode").selectedIndex = +id;
       $("#mode").dispatchEvent(new Event("change", { bubbles: true }));
       break;
+    case "crew-panel":
+      modal("Players", ui.crewPanel(room));
+      break;
     case "captain":
       modal("Captain", ui.captainPanel(room, +id));
       break;
-    case "world-event": {
-      const world = room.game.worldEvent;
-      if (world)
-        modal(
-          ui.esc(world.title),
-          "<p>" +
-            ui.esc(world.detail) +
-            "</p><small>Round " +
-            world.round +
-            (world.until ? " · Ends this round" : " · Applied immediately") +
-            "</small>",
-        );
+    case "world-event":
+      modal("Voyage events", ui.eventsPanel(room.game));
+      dialog.classList.add("event-sheet");
       break;
-    }
     case "routes":
       fullRoutes = !fullRoutes;
       $("#world").classList.toggle("all-routes", fullRoutes);
@@ -576,6 +572,15 @@ document.addEventListener("click", async (e) => {
     case "back-result":
       reviewingBoard = false;
       go("result");
+      break;
+    case "wallet":
+      modal("KUB Wallet", ui.walletPanel());
+      dialog.classList.add("wallet-sheet");
+      updateWallet();
+      break;
+    case "connect-wallet":
+    case "refresh-wallet":
+      updateWallet(a === "connect-wallet");
       break;
     case "skins":
     case "skin-preview":
@@ -866,15 +871,19 @@ document.addEventListener("click", async (e) => {
       break;
     }
     case "chat":
+      if (room.solo) {
+        modal(
+          "Room chat",
+          "<p>Join an online room to talk with other players.</p>",
+        );
+        break;
+      }
       unread = false;
       e.target.closest("button").classList.remove("unread");
       modal(
-        "Voice & comms",
-        '<div id="feed" aria-live="polite"></div><div class="quick-pings">' +
-          ["Need Timber", "Need Gold", "Open for trade", "Ceasefire?"]
-            .map((label, i) => B("ping:" + i, label))
-            .join("") +
-          '</div><form id="message"><input id="msg" placeholder="Message your crew" maxlength="180" aria-label="Message"><button class="gold">Send</button></form>',
+        "Room chat",
+        '<p class="comms-note">Messages go to everyone in this room.</p>' +
+          ui.chatFeed(),
       );
       dialog.classList.add("chat-sheet");
       dialog
@@ -883,12 +892,13 @@ document.addEventListener("click", async (e) => {
           "beforeend",
           tool("collapse-comms", "Collapse chat", "Minus"),
         );
-      dialog.insertAdjacentHTML(
-        "beforeend",
-        '<div class="comms-mic">' +
-          tool("mic", "Join voice chat", "MicOff") +
-          "<span>Room microphone</span></div>",
-      );
+      if (page === "board")
+        dialog.insertAdjacentHTML(
+          "beforeend",
+          '<div class="comms-mic">' +
+            tool("mic", "Join voice chat", "MicOff") +
+            "<span>Voice · everyone who joins can hear you</span></div>",
+        );
       voiceButton();
       updateMessages(room.chat);
       $("#msg").focus();
@@ -1039,10 +1049,17 @@ document.addEventListener("click", async (e) => {
                 : "ocean",
         );
       modal(
-        id ? title(id) : "Fleet actions",
-        ui.actions({ ...room, points: positions() }, id, a === "order"),
+        id ? title(id) : "Construction",
+        ui.actions(
+          { ...room, points: positions() },
+          id,
+          a === "order",
+          false,
+          a === "actions",
+        ),
       );
       if (a === "city") dialog.classList.add("city-sheet");
+      if (a === "actions") dialog.classList.add("build-sheet");
       break;
     case "do":
       if (id === "attack" || id === "block") {
@@ -1057,26 +1074,17 @@ document.addEventListener("click", async (e) => {
         document
           .querySelectorAll('[data-a="city:' + city + '"]')
           .forEach((el) => el.classList.add("conflict-target"));
-      } else if ((id === "port" || id === "colony") && model?.live) {
-        focusSite(target);
-        model.preview(target, id);
+      } else if (id === "port" || id === "colony") {
+        if (model?.live) {
+          focusSite(target);
+          model.preview(target, id);
+        }
         modal(
           id === "port" ? "Build port" : "Upgrade colony",
-          "<p>" +
-            title(target) +
-            " · " +
-            (id === "port"
-              ? "1 Timber, 1 Silver, 1 Sugar, 1 Spice · +1 VP"
-              : "2 Sugar, 3 Gold · +1 yield") +
-            "</p>" +
-            B(
-              "confirm:" + id + ":" + target,
-              "Confirm construction",
-              "gold wide",
-            ) +
-            B("close", "Cancel", "wide"),
+          ui.construction(room, id, target),
         );
-        dialog.classList.add("preview");
+        dialog.classList.add("build-sheet");
+        if (model?.live) dialog.classList.add("preview");
       } else move(id, target);
       break;
     case "confirm":
@@ -1102,6 +1110,33 @@ document.addEventListener("click", async (e) => {
       break;
   }
 });
+let walletRequest = 0;
+let observedWallet;
+function onWalletChange() {
+  if (dialog.open && $("#wallet-balances")) updateWallet();
+}
+async function updateWallet(connect = false) {
+  const panel = $("#wallet-balances");
+  if (!panel) return;
+  const request = ++walletRequest;
+  panel.innerHTML = ui.walletBalances({ status: "loading" });
+  const provider = window.ethereum;
+  if (observedWallet !== provider) {
+    for (const event of ["accountsChanged", "chainChanged"])
+      observedWallet?.removeListener?.(event, onWalletChange);
+    observedWallet = provider;
+    for (const event of ["accountsChanged", "chainChanged"])
+      observedWallet?.on?.(event, onWalletChange);
+  }
+  const { readWallet } = await import("./game/wallet.js");
+  const result = await readWallet(provider, { connect });
+  if (
+    request === walletRequest &&
+    dialog.open &&
+    $("#wallet-balances") === panel
+  )
+    panel.innerHTML = ui.walletBalances(result);
+}
 function focusSite(id) {
   if (model?.live) {
     focusedCity = id;
