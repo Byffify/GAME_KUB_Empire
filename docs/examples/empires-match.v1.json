@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "matchId": "example-game-team-v1",
+  "start": {
+    "players": [
+      null,
+      null,
+      null,
+      null
+    ],
+    "humans": 3,
+    "seedHash": "0x66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925"
+  },
+  "events": [
+    {
+      "kind": "Delivery",
+      "player": 2,
+      "a": 4,
+      "round": 1,
+      "b": 2
+    },
+    {
+      "kind": "UniqueBuilt",
+      "player": 2,
+      "a": 0,
+      "round": 1
+    },
+    {
+      "kind": "CityCaptured",
+      "player": 2,
+      "a": 4,
+      "round": 1,
+      "b": 1
+    }
+  ],
+  "seats": [
+    {
+      "human": true,
+      "left": false,
+      "replaced": true
+    },
+    {
+      "human": true,
+      "left": false,
+      "replaced": false
+    },
+    {
+      "human": true,
+      "left": false,
+      "replaced": false
+    },
+    {
+      "human": false,
+      "left": false,
+      "replaced": false
+    }
+  ],
+  "dice": {
+    "algorithm": "local-hmac-sha256-v1",
+    "seed": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "rolls": [
+      {
+        "playerIdx": 2,
+        "rollNo": 0,
+        "value": 4,
+        "round": 1,
+        "source": "turn"
+      },
+      {
+        "playerIdx": 2,
+        "rollNo": 1,
+        "value": 5,
+        "round": 1,
+        "source": "turn"
+      },
+      {
+        "playerIdx": 2,
+        "rollNo": 2,
+        "value": 6,
+        "round": 1,
+        "source": "attack"
+      },
+      {
+        "playerIdx": 1,
+        "rollNo": 0,
+        "value": 2,
+        "round": 1,
+        "source": "defense"
+      }
+    ]
+  },
+  "end": {
+    "vp": [
+      1,
+      1,
+      5,
+      1
+    ],
+    "winner": 2,
+    "rounds": 1,
+    "finished": [
+      false,
+      true,
+      true,
+      false
+    ],
+    "uniqueHolder": [
+      2,
+      255,
+      255,
+      255
+    ],
+    "chronicleHash": "0xa4ab364b89302dce931476b6b37f4ac7cdaf5e984e01e36c28a742a06f493ddc"
+  }
+}

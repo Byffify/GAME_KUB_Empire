@@ -1,3 +1,4 @@
+import { chainCity, chainSeatByGameSeat, matchEvent } from "./chain-data.js";
 // Translate at the action boundary. Only the voyage state persists between commands.
 import {
   createGame,
@@ -116,13 +117,23 @@ export function toEngine(s, order) {
   }
   return state;
 }
-function run(state, action, p) {
-  const res = applyAction(state, action, factions[p]);
+const diceSources = new WeakMap();
+export function bindDice(state, source) {
+  diceSources.set(state, source);
+}
+function run(state, action, p, rng) {
+  const res = applyAction(state, action, factions[p], rng);
   if (!res.ok) throw Error(res.error);
   return res.state;
 }
 export function rollEngine(s) {
-  const state = run(toEngine(s), { type: "ROLL" }, s.turn);
+  const source = diceSources.get(s);
+  const state = run(
+    toEngine(s),
+    { type: "ROLL" },
+    s.turn,
+    source ? () => source(s.turn, "turn") : undefined,
+  );
   // The shared engine gives double GDD yield and double national bonuses.
   for (const [p, f] of factions.entries())
     for (const [i, n] of vector(state.players[f].resources).entries())
@@ -160,14 +171,26 @@ export function applyCore(s, kind, id, order) {
             nodeId: nodeId(id),
           };
   const view = toEngine(s, order);
-  const state = run(view, action, p);
+  const source = kind === "attack" && diceSources.get(s);
+  const defender = s.ports[id];
+  let die = 0;
+  const state = run(
+    view,
+    action,
+    p,
+    source
+      ? () => (die++ === 0 ? source(p, "attack") : source(defender, "defense"))
+      : undefined,
+  );
   s.cargo[p] = vector(state.players[factions[p]].resources);
   // Use score deltas: unique-item points and the short victory limit live in the GDD layer.
   if (kind === "deliver") {
     s.delivered[p]++;
-    s.vp[p] +=
+    const vp =
       state.players[factions[p]].deliveryVp -
       view.players[factions[p]].deliveryVp;
+    s.vp[p] += vp;
+    matchEvent(s, "Delivery", p, chainCity(order[0]), vp);
   } else {
     const n = state.nodes[nodeId(id)],
       before = s.ports[id],
@@ -176,6 +199,14 @@ export function applyCore(s, kind, id, order) {
       if (before != null) s.vp[before]--;
       s.vp[after]++;
       s.ports[id] = after;
+      if (kind === "attack" && before != null)
+        matchEvent(
+          s,
+          "CityCaptured",
+          p,
+          chainCity(id),
+          chainSeatByGameSeat[before],
+        );
     }
     if (n.building === "colony") s.colonies[id] = true;
     else delete s.colonies[id];
@@ -202,8 +233,16 @@ export function transferGoods(s, o) {
   view.pendingTrade = {
     from: factions[o.from],
     to: factions[o.to],
-    give: { [goods[o.give]]: o.qty },
-    get: { [goods[o.take]]: o.want },
+    give: Object.fromEntries(
+      (o.giveItems ?? [{ key: o.give, quantity: o.qty }]).map(
+        ({ key, quantity }) => [goods[key], quantity],
+      ),
+    ),
+    get: Object.fromEntries(
+      (o.takeItems ?? [{ key: o.take, quantity: o.want }]).map(
+        ({ key, quantity }) => [goods[key], quantity],
+      ),
+    ),
   };
   view.phase = "action";
   const state = run(view, { type: "TRADE_ACCEPT" }, o.to);

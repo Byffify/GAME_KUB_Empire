@@ -55,6 +55,7 @@ try {
   await a.selectOption("#mode", { index: 1 });
   await hit(a, "save", "config");
   await a.selectOption("#mode", { index: 0 });
+  await a.locator(".advanced-rules summary").click();
   await a.selectOption("#starts", { index: 0 });
   await hit(a, "save");
   await snap(a, "solo");
@@ -99,6 +100,7 @@ try {
   );
   assert.match(await a.locator(".standing.active").innerText(), /3 VP/);
   await hit(a, "end");
+  await wait(a, ".bot-turn");
   for (let i = 0; i < 9 && (await a.locator(".board").count()); i++)
     await hit(a, "roll", "end");
   await wait(a, ".result");
@@ -156,8 +158,12 @@ try {
   await hit(a, "trade");
   await a.selectOption("#partner", "2");
   await a.selectOption("#give", { index: 2 });
+  await hit(a, "trade-add:give");
+  await a.locator("#list-give .bundle-row select").last().selectOption("3");
+  await hit(a, "trade-add:take");
   await snap(a, "trade");
   await hit(a, "offer");
+  await b.getByText(/Sugar.*Spice/).waitFor();
   await b.locator('dialog [data-a^="counter:"]').click();
   await hit(b, "offer");
   await a.locator('dialog [data-a^="accept:"]').click();

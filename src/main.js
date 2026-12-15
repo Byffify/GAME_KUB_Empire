@@ -1,4 +1,4 @@
-import { settings, spells } from "./game/systems.js";
+import { settings, spells, tradeLines } from "./game/systems.js";
 import { lanesFor } from "./game/map/board.mjs";
 import { offerData } from "./effects";
 import "@fontsource/lilita-one/latin-400.css";
@@ -7,16 +7,20 @@ import "@fontsource/nunito/latin-900.css";
 import "./style.css";
 import "./table.css";
 import "./release.css";
+import "./navigation.css";
 import { animateHarbor } from "./scene/landing";
 import { arrangeLabels } from "./scene/hexBoard";
 import { effects, updateTrade } from "./effects";
 import { voiceButton, stopVoice, startVoice } from "./audio/voice";
 let angle = 0,
   table = false,
-  unread = false;
+  unread = false,
+  fullRoutes = false,
+  tradeRowId = 12;
 
 import * as ui from "./screens";
 import { B, tool, esc } from "./screens";
+import { icon as I } from "./art";
 import {
   fresh,
   command,
@@ -46,6 +50,7 @@ let room = null,
   loading = new Set(),
   zoom = 1,
   focusedCity = null,
+  reviewingBoard = false,
   x = 0,
   y = 0,
   drag,
@@ -65,7 +70,15 @@ function notify(text) {
   notice = setTimeout(() => ($("#toast").textContent = ""), 3300);
 }
 function modal(h, body) {
-  dialog.classList.remove("preview");
+  dialog.classList.remove(
+    "preview",
+    "city-sheet",
+    "trade-sheet",
+    "chat-sheet",
+    "relic-sheet",
+    "conflict-sheet",
+    "chat-collapsed",
+  );
   document.querySelectorAll(".rollfx").forEach((el) => el.remove());
   document.body.append($("#toast"));
   $("#toast").textContent = "";
@@ -151,6 +164,7 @@ function render() {
     $("#world").classList.toggle("hex", !!model?.hex);
     $("#map").classList.toggle("tilted", table);
     $("#world").classList.toggle("live", !!model?.live);
+    $("#world").classList.toggle("all-routes", fullRoutes);
     voiceButton();
     document.querySelector("[data-a=chat]")?.classList.toggle("unread", unread);
     pan();
@@ -167,6 +181,7 @@ function go(to) {
     model?.reset?.();
     angle = innerWidth < 700 ? 1 : 0;
     table = false;
+    fullRoutes = false;
     zoom = 1;
     focusedCity = null;
     x = y = 0;
@@ -183,7 +198,8 @@ function show(r, oldGame) {
     clock = r.now - Date.now();
   }
   const s = r.game;
-  const to = !s ? "lobby" : s.over ? "result" : "board";
+  if (!s?.over) reviewingBoard = false;
+  const to = !s ? "lobby" : s.over && !reviewingBoard ? "result" : "board";
   if (to === "result" && page !== "result") {
     if (ranking(s)[0] === r.me && captainVoice(r.me, "victory")) fx("victory");
     else play(ranking(s)[0] === r.me ? "win" : "lose");
@@ -191,7 +207,7 @@ function show(r, oldGame) {
   if (
     prev &&
     s &&
-    (prev.turn !== s.turn ||
+    ((prev.turn !== s.turn && !dialog.matches(".trade-sheet,.chat-sheet")) ||
       (dialog.querySelector("[data-a^=accept]") &&
         !s.deals.some(
           (o) =>
@@ -202,6 +218,7 @@ function show(r, oldGame) {
     dialog.close();
   go(to);
   if (to === "board") {
+    if (dialog.open && $("#partner")) updateTrade(r);
     effects(prev, r);
     import("./scene/captain")
       .then(({ portrait }) =>
@@ -278,6 +295,8 @@ async function send(op, extra = {}) {
     if (
       op === "sync" &&
       old?.rev === r.rev &&
+      JSON.stringify(old?.receipt?.chain) ===
+        JSON.stringify(r.receipt?.chain) &&
       JSON.stringify(old.members) === JSON.stringify(r.members)
     )
       return;
@@ -290,6 +309,12 @@ async function send(op, extra = {}) {
         notify(r.game.log[0]);
     }
     show(r);
+    const chain = r.receipt?.chain;
+    if (
+      chain?.status === "confirmed" &&
+      old?.receipt?.chain?.hash !== chain.hash
+    )
+      notify("Recorded on KUB ✓");
   } catch (e) {
     if (
       ["Room not found", "Seat expired"].includes(e.message) &&
@@ -329,10 +354,11 @@ function move(type, id = "", extra = {}) {
     const before = structuredClone(s);
     command(s, room.me, action);
     const text = s.log[0];
-    while (!s.over && s.turn !== room.me) bot(s);
+
     dialog.close();
     play(type);
     show(room, before);
+    if (!s.over && s.turn !== room.me) playSoloBot(room);
     if (!s.over && type !== "roll")
       notify(
         s.event && s.event !== last
@@ -344,6 +370,36 @@ function move(type, id = "", extra = {}) {
   } catch (e) {
     notify(e.message);
   }
+}
+function playSoloBot(current) {
+  const game = current.game;
+  const currentTurn = game.turn;
+  const active = () =>
+    room === current &&
+    page === "board" &&
+    !game.over &&
+    game.turn === currentTurn &&
+    currentTurn !== room.me;
+  setTimeout(() => {
+    if (!active()) return;
+    if (!game.dice.length) {
+      const before = structuredClone(game);
+      command(game, currentTurn, { type: "roll" });
+      show(current, before);
+    }
+    setTimeout(() => {
+      if (!active()) return;
+      const before = structuredClone(game);
+      const actionCount = game.chronicle.length;
+      bot(game);
+      show(current, before);
+      if (page === "board") {
+        const actions = game.chronicle.slice(actionCount).map((e) => e.text);
+        notify(actions.join(" · ") || nations[currentTurn] + " ended its turn");
+      }
+      if (!game.over && game.turn !== current.me) playSoloBot(current);
+    }, 900);
+  }, 320);
 }
 function lesson() {
   const s = room.game;
@@ -368,13 +424,9 @@ function incoming(id) {
     "<p>" +
       nations[o.from] +
       " offers " +
-      o.qty +
-      " " +
-      ui.nameOf(o.give) +
+      ui.describeBundle(tradeLines(o, "give")) +
       " for " +
-      o.want +
-      " " +
-      ui.nameOf(o.take) +
+      ui.describeBundle(tradeLines(o, "take")) +
       ".</p>" +
       B(
         "accept:" + o.id,
@@ -408,13 +460,19 @@ function updateMessages(messages = []) {
   feed.scrollTop = feed.scrollHeight;
 }
 document.addEventListener("change", (e) => {
-  if (e.target.id === "partner") $("#qty").value = 1;
-  if (e.target.id === "mode")
-    $("#seconds").value = e.target.selectedIndex ? 45 : 180;
-  if (e.target.matches("#give,#take,#partner,#qty,#want")) updateTrade(room);
+  if (e.target.id === "mode") {
+    $("#seconds").value = e.target.selectedIndex === 1 ? 45 : 180;
+    dialog
+      .querySelectorAll(".mode-card")
+      .forEach((el, i) =>
+        el.setAttribute("aria-pressed", i === e.target.selectedIndex),
+      );
+  }
+  if (e.target.matches("#partner,.bundle-row select,.bundle-row input"))
+    updateTrade(room);
 });
 document.addEventListener("input", (e) => {
-  if (e.target.matches("#qty,#want")) updateTrade(room);
+  if (e.target.matches(".bundle-row input")) updateTrade(room);
 });
 document.addEventListener("submit", async (e) => {
   if (e.target.id === "message") {
@@ -464,11 +522,43 @@ document.addEventListener("click", async (e) => {
       break;
     case "config":
       modal("Voyage rules", ui.config(room));
+      dialog
+        .querySelectorAll(".mode-card")
+        .forEach((el, i) =>
+          el.setAttribute("aria-pressed", i === $("#mode").selectedIndex),
+        );
+      break;
+    case "mode":
+      $("#mode").selectedIndex = +id;
+      $("#mode").dispatchEvent(new Event("change", { bubbles: true }));
+      break;
+    case "captain":
+      modal("Captain", ui.captainPanel(room, +id));
+      break;
+    case "world-event": {
+      const world = room.game.worldEvent;
+      if (world)
+        modal(
+          ui.esc(world.title),
+          "<p>" +
+            ui.esc(world.detail) +
+            "</p><small>Round " +
+            world.round +
+            (world.until ? " · Ends this round" : " · Applied immediately") +
+            "</small>",
+        );
+      break;
+    }
+    case "routes":
+      fullRoutes = !fullRoutes;
+      $("#world").classList.toggle("all-routes", fullRoutes);
+      e.target.closest("button").setAttribute("aria-pressed", fullRoutes);
       break;
     case "save": {
       const config = settings({
         spread: !!$("#starts").selectedIndex,
-        quick: !!$("#mode").selectedIndex,
+        quick: $("#mode").selectedIndex === 1,
+        long: $("#mode").selectedIndex === 2,
         shuffle: !!$("#shuffle").selectedIndex,
         seconds: +$("#seconds").value,
       });
@@ -479,6 +569,63 @@ document.addEventListener("click", async (e) => {
       } else send("config", { config });
       break;
     }
+    case "view-board":
+      reviewingBoard = true;
+      go("board");
+      break;
+    case "back-result":
+      reviewingBoard = false;
+      go("result");
+      break;
+    case "skins":
+    case "skin-preview":
+      modal("Skin shop", ui.skinShop(room, id ? +id : undefined));
+      break;
+    case "leaderboard":
+      modal(
+        "KUB leaderboard",
+        "<p>The leaderboard will show the top 10 by CROWN when the KUB integration is connected.</p>",
+      );
+      break;
+    case "dice-audit": {
+      const audit = room.receipt?.audit;
+      if (!audit) break;
+      modal(
+        "Match audit",
+        "<p>Local deterministic dice · " +
+          audit.dice.rolls.length +
+          " dice logged</p>" +
+          "<p>Commitment<br><code>" +
+          esc(audit.start.seedHash) +
+          "</code></p>" +
+          "<p>Seed revealed at the end<br><code>" +
+          esc(audit.dice.seed) +
+          "</code></p>" +
+          "<p>Finished seats · " +
+          audit.end.finished
+            .map((x) => (x ? "Finished" : "Ineligible"))
+            .join(" · ") +
+          "</p>" +
+          B("receipt", "Download full audit", "gold wide"),
+      );
+      break;
+    }
+    case "relics":
+    case "legacy-relics":
+      modal(
+        a === "relics" ? "National unique goods" : "Utility relics",
+        a === "relics" ? ui.nationalCatalog(room) : ui.relicCatalog(room),
+      );
+      dialog.classList.add("relic-sheet");
+      break;
+    case "sabotage":
+      modal(
+        "Sabotage",
+        ui.actions({ ...room, points: positions() }, null, false, true) ||
+          "<p>No enemy cities or routes in reach.</p>",
+      );
+      dialog.classList.add("conflict-sheet");
+      break;
     case "hand":
       modal("Cards & relics", ui.hand(room));
       break;
@@ -680,7 +827,22 @@ document.addEventListener("click", async (e) => {
       modal(
         "Ship’s log",
         ui.standings(room) +
-          "<h4>Recent events</h4>" +
+          (room.game.worldEvents?.length
+            ? "<h4>Round events</h4>" +
+              room.game.worldEvents
+                .map(
+                  (e) =>
+                    "<p><strong>Round " +
+                    e.round +
+                    " · " +
+                    esc(e.title) +
+                    "</strong><br>" +
+                    esc(e.detail) +
+                    "</p>",
+                )
+                .join("")
+            : "") +
+          "<h4>Recent actions</h4>" +
           (room.game.log.map((t) => "<p>" + esc(t) + "</p>").join("") ||
             "No entries yet."),
       );
@@ -707,12 +869,57 @@ document.addEventListener("click", async (e) => {
       unread = false;
       e.target.closest("button").classList.remove("unread");
       modal(
-        "Room chat",
-        '<div id="feed" aria-live="polite"></div><form id="message"><input id="msg" placeholder="Message your crew" maxlength="180" aria-label="Message"><button class="gold">Send</button></form>',
+        "Voice & comms",
+        '<div id="feed" aria-live="polite"></div><div class="quick-pings">' +
+          ["Need Timber", "Need Gold", "Open for trade", "Ceasefire?"]
+            .map((label, i) => B("ping:" + i, label))
+            .join("") +
+          '</div><form id="message"><input id="msg" placeholder="Message your crew" maxlength="180" aria-label="Message"><button class="gold">Send</button></form>',
       );
+      dialog.classList.add("chat-sheet");
+      dialog
+        .querySelector("h3")
+        .insertAdjacentHTML(
+          "beforeend",
+          tool("collapse-comms", "Collapse chat", "Minus"),
+        );
+      dialog.insertAdjacentHTML(
+        "beforeend",
+        '<div class="comms-mic">' +
+          tool("mic", "Join voice chat", "MicOff") +
+          "<span>Room microphone</span></div>",
+      );
+      voiceButton();
       updateMessages(room.chat);
       $("#msg").focus();
       break;
+    case "collapse-comms": {
+      const collapsed = dialog.classList.toggle("chat-collapsed");
+      const button = dialog.querySelector('[data-a="collapse-comms"]');
+      button.setAttribute("aria-expanded", String(!collapsed));
+      button.setAttribute(
+        "aria-label",
+        collapsed ? "Expand chat" : "Collapse chat",
+      );
+      button.innerHTML = I(collapsed ? "Plus" : "Minus", 16);
+      break;
+    }
+    case "ping": {
+      const message = [
+        "Need Timber!",
+        "Need Gold!",
+        "Open for trade!",
+        "Temporary ceasefire?",
+      ][+id];
+      try {
+        const response = await api({ op: "chat", ...session(), message });
+        room.chat = response.chat;
+        updateMessages(response.chat);
+      } catch (err) {
+        notify(err.message);
+      }
+      break;
+    }
     case "rotate":
       if (model?.live) {
         model.orbit(Math.PI / 2);
@@ -722,7 +929,7 @@ document.addEventListener("click", async (e) => {
       angle = (angle + 1) % 4;
       x = y = 0;
       zoom = 1;
-    focusedCity = null;
+      focusedCity = null;
       render();
       break;
     case "table":
@@ -733,9 +940,46 @@ document.addEventListener("click", async (e) => {
     case "collection":
       modal("Cargo collection", ui.collection(room, +id));
       break;
+    case "partner":
+      $("#partner").value = id;
+      $("#partner").dispatchEvent(new Event("change", { bubbles: true }));
+      break;
+    case "qty": {
+      const input = $("#" + id);
+      if (input && !input.disabled) {
+        input.value = Math.max(1, Math.min(99, (+input.value || 1) + +target));
+        updateTrade(room);
+      }
+      break;
+    }
+    case "trade-add": {
+      const list = $("#list-" + id);
+      if (list.children.length >= 12) break;
+      const taken = new Set(
+        [...dialog.querySelectorAll(".bundle-row select")].map(
+          (el) => el.value,
+        ),
+      );
+      const options = [...list.querySelector("select").options];
+      const option = options.find((el) => !taken.has(el.value));
+      if (!option) break;
+      const key = /^\d+$/.test(option.value) ? +option.value : option.value;
+      list.insertAdjacentHTML(
+        "beforeend",
+        ui.tradeRow(id, ++tradeRowId, { key, quantity: 1 }),
+      );
+      updateTrade(room);
+      break;
+    }
+    case "trade-remove":
+      e.target.closest(".bundle-row").remove();
+      updateTrade(room);
+      break;
     case "trade":
       captainVoice(room.me, "trade");
-      modal("Trade cargo", ui.trade(room));
+      modal("Trade & negotiate", ui.trade(room, id ? { to: +id } : {}));
+      dialog.classList.add("trade-sheet");
+      if ($("#feed")) updateMessages(room.chat);
       updateTrade(room);
       break;
     case "incoming":
@@ -744,15 +988,16 @@ document.addEventListener("click", async (e) => {
     case "counter": {
       const o = room.game.deals.find((x) => x.id === +id);
       if (!o) return dialog.close();
-      modal("Counter offer", ui.trade(room));
-      for (const [k, v] of Object.entries({
-        partner: o.from,
-        give: o.take,
-        take: o.give,
-        qty: o.want,
-        want: o.qty,
-      }))
-        $("#" + k).value = v;
+      modal(
+        "Counter offer",
+        ui.trade(room, {
+          to: o.from,
+          give: tradeLines(o, "take"),
+          take: tradeLines(o, "give"),
+        }),
+      );
+      dialog.classList.add("trade-sheet");
+      if ($("#feed")) updateMessages(room.chat);
       updateTrade(room);
       break;
     }
@@ -797,10 +1042,22 @@ document.addEventListener("click", async (e) => {
         id ? title(id) : "Fleet actions",
         ui.actions({ ...room, points: positions() }, id, a === "order"),
       );
+      if (a === "city") dialog.classList.add("city-sheet");
       break;
     case "do":
-      if (id === "attack") modal("Confirm raid", ui.raid(room, target));
-      else if ((id === "port" || id === "colony") && model?.live) {
+      if (id === "attack" || id === "block") {
+        if (model?.live)
+          focusSite(id === "attack" ? target : target.split("--")[0]);
+        modal(
+          id === "attack" ? "Attack city preview" : "Route blockade",
+          ui.conflictPreview(room, id, target),
+        );
+        dialog.classList.add("conflict-sheet");
+        const city = id === "attack" ? target : target.split("--")[0];
+        document
+          .querySelectorAll('[data-a="city:' + city + '"]')
+          .forEach((el) => el.classList.add("conflict-target"));
+      } else if ((id === "port" || id === "colony") && model?.live) {
         focusSite(target);
         model.preview(target, id);
         modal(
@@ -835,7 +1092,7 @@ document.addEventListener("click", async (e) => {
         model?.reset?.();
         table = false;
         zoom = 1;
-    focusedCity = null;
+        focusedCity = null;
         x = y = 0;
       } else {
         zoomAt(a === "plus" ? 1.25 : 0.8);
@@ -870,8 +1127,8 @@ function zoomAt(factor, clientX, clientY) {
       const rect = map.getBoundingClientRect();
       const dx = clientX - rect.left - rect.width / 2;
       const dy = clientY - rect.top - rect.height / 2;
-      x = dx + (x - dx) * zoom / before;
-      y = dy + (y - dy) * zoom / before;
+      x = dx + ((x - dx) * zoom) / before;
+      y = dy + ((y - dy) * zoom) / before;
       focusedCity = null;
     } else {
       x *= zoom / before;
@@ -889,15 +1146,25 @@ function pan() {
     world = $("#world");
   if (!map) return;
   if (model?.live) {
-    const w = map.clientWidth, h = map.clientHeight;
+    const w = map.clientWidth,
+      h = map.clientHeight;
     if (!w || !h) return;
-    Object.assign(world.style, {width: w + "px", height: h + "px", transform:"translate(-50%,-50%)"});
+    Object.assign(world.style, {
+      width: w + "px",
+      height: h + "px",
+      transform: "translate(-50%,-50%)",
+    });
     if (!focusedCity) {
-      x = Math.max(-w * zoom / 2, Math.min(w * zoom / 2, x));
-      y = Math.max(-h * zoom / 2, Math.min(h * zoom / 2, y));
+      x = Math.max((-w * zoom) / 2, Math.min((w * zoom) / 2, x));
+      y = Math.max((-h * zoom) / 2, Math.min((h * zoom) / 2, y));
     }
-    const offset = model.fit(world, w, h, {zoom,x,y,site:focusedCity});
-    if (offset) ({x,y} = offset);
+    for (const el of world.querySelectorAll("polyline[data-from]"))
+      el.classList.toggle(
+        "near-city",
+        !!focusedCity && [el.dataset.from, el.dataset.to].includes(focusedCity),
+      );
+    const offset = model.fit(world, w, h, { zoom, x, y, site: focusedCity });
+    if (offset) ({ x, y } = offset);
     return;
   }
   const portrait = model?.live
@@ -975,17 +1242,24 @@ window.onpointermove = (e) => {
 };
 window.onpointerup = () => setTimeout(() => (drag = null), 0);
 window.onpointercancel = () => (drag = null);
-window.addEventListener("wheel", (e) => {
-  if (!dialog.open && e.target.closest("#world")) {
-    e.preventDefault();
-    zoomAt(e.deltaY < 0 ? 1.18 : 1/1.18, e.clientX, e.clientY);
-  }
-}, {passive:false});
-window.addEventListener("dblclick", e => {
+window.addEventListener(
+  "wheel",
+  (e) => {
+    if (!dialog.open && e.target.closest("#world")) {
+      e.preventDefault();
+      zoomAt(e.deltaY < 0 ? 1.18 : 1 / 1.18, e.clientX, e.clientY);
+    }
+  },
+  { passive: false },
+);
+window.addEventListener("dblclick", (e) => {
   if (!dialog.open && e.target.closest("#world") && !e.target.closest("button"))
     zoomAt(1.55, e.clientX, e.clientY);
 });
 dialog.addEventListener("close", () => {
+  document
+    .querySelectorAll(".conflict-target")
+    .forEach((el) => el.classList.remove("conflict-target"));
   if (dialog.classList.contains("preview")) {
     dialog.classList.remove("preview");
     model?.preview?.();

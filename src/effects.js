@@ -1,4 +1,5 @@
-import { spells, relics, bank, asset } from "./game/systems.js";
+import { uniqueGoods } from "./game/chain-data.js";
+import { spells, relics, bank, asset, offerIssue } from "./game/systems.js";
 import { item } from "./art";
 import { goods, nations } from "./game/voyage";
 const sides = ["", "5", "19", "159", "1379", "13579", "134679"];
@@ -72,23 +73,18 @@ export function effects(prev, r) {
       setTimeout(() => coin.remove(), delay + 1450);
     });
     if (trade) {
-      const outgoing = diff.findIndex((v) => v < 0),
-        incoming = diff.findIndex((v) => v > 0);
+      const summary = (sign) =>
+        diff
+          .map((n, i) => (sign * n > 0 ? Math.abs(n) + " " + goods[i] : ""))
+          .filter(Boolean)
+          .join(" + ");
       const exchange = document.createElement("div");
       exchange.className = "rollfx exchange";
       exchange.innerHTML =
-        "<div>" +
-        item(outgoing) +
+        "<strong>Trade complete</strong><small>" +
+        summary(-1) +
         " → " +
-        item(incoming) +
-        "</div><strong>Trade complete</strong><small>" +
-        -diff[outgoing] +
-        " " +
-        goods[outgoing] +
-        " for " +
-        diff[incoming] +
-        " " +
-        goods[incoming] +
+        summary(1) +
         "</small>";
       document.body.append(exchange);
       setTimeout(() => exchange.remove(), 1800);
@@ -101,58 +97,92 @@ function key(id) {
   return /^\d+$/.test(v) ? Number(v) : v;
 }
 export function offerData() {
-  return {
-    to: +get("partner").value,
-    give: key("give"),
-    take: key("take"),
-    qty: +get("qty").value,
-    want: +get("want").value,
-  };
+  const to = +get("partner").value;
+  if (to === -1)
+    return {
+      to,
+      give: key("give"),
+      take: key("take"),
+      qty: +get("qty").value,
+      want: +get("want").value,
+    };
+  const lines = (side) =>
+    [...document.querySelectorAll('.bundle-row[data-side="' + side + '"]')].map(
+      (row) => ({
+        key: key(row.querySelector("select").id),
+        quantity: +row.querySelector("input").value,
+      }),
+    );
+  return { to, giveItems: lines("give"), takeItems: lines("take") };
 }
 export function updateTrade(r) {
   const s = r.game,
     p = r.me,
-    { give, take, to } = offerData(),
+    to = +get("partner").value,
     isBank = to === -1;
-  for (const [id, k] of [
-    ["qty", give],
-    ["want", take],
-  ]) {
-    const el = get(id);
-    el.disabled = isBank || typeof k === "string";
-    if (el.disabled) el.value = isBank && id === "qty" ? bank(s, p) : 1;
+  document
+    .querySelector(".trade-sheet")
+    ?.classList.toggle("bank-trade", isBank);
+  for (const el of document.querySelectorAll(".bundle-row")) {
+    const select = el.querySelector("select"),
+      input = el.querySelector("input"),
+      k = key(select.id);
+    input.disabled = isBank || typeof k === "string";
+    if (input.disabled && (!isBank || !el.querySelector(".trade-remove")))
+      input.value = isBank && input.id === "qty" ? bank(s, p) : 1;
+    get(select.id + "-art").innerHTML = typeof k === "number" ? item(k) : "✦";
   }
-  const { qty, want } = offerData();
-  const issue =
-    isBank && (s.turn !== p || !s.dice.length)
-      ? "Bank opens after your roll."
-      : give === take
-        ? "Choose different items."
-        : isBank && [give, take].some((x) => typeof x === "string")
-          ? "Bank accepts cargo only."
-          : ![qty, want].every((n) => Number.isInteger(n) && n > 0 && n <= 99)
-            ? "Select a quantity."
+  for (const button of document.querySelectorAll(".trade-peer"))
+    button.setAttribute("aria-pressed", button.dataset.a === "partner:" + to);
+  for (const button of document.querySelectorAll(".trade-step")) {
+    const [, id, change] = button.dataset.a.split(":"),
+      input = get(id);
+    button.disabled =
+      input.disabled || (+change < 0 ? +input.value <= 1 : +input.value >= 99);
+    button.setAttribute(
+      "aria-label",
+      (change === "1" ? "Increase " : "Decrease ") +
+        input.getAttribute("aria-label"),
+    );
+  }
+  const data = offerData();
+  let issue;
+  if (isBank) {
+    const { give, take, qty } = data;
+    issue =
+      s.turn !== p || !s.dice.length
+        ? "Bank opens after your roll."
+        : give === take
+          ? "Choose different items."
+          : [give, take].some((x) => typeof x === "string")
+            ? "Bank accepts cargo only."
             : asset(s, p, give) < qty
-              ? "Not enough to offer."
+              ? "Not enough cargo at this exchange rate."
               : "";
+  } else
+    issue = r.members.some((m) => m.seat === to && m.online)
+      ? offerIssue(s, p, data.giveItems, data.takeItems)
+      : "This captain is away. Choose another partner.";
   get("issue").textContent = issue;
   const button = document.querySelector("dialog [data-a=offer]");
   button.disabled = !!issue;
   button.textContent = isBank ? "Exchange with bank" : "Send offer";
-  const label = (x) =>
-    typeof x === "number"
-      ? item(x) + goods[x]
-      : Object.hasOwn(spells, x) || Object.hasOwn(relics, x)
-        ? x
-        : "";
+  const render = (lines) =>
+    lines
+      .map(({ key, quantity }) =>
+        typeof key === "number"
+          ? item(key) + goods[key] + " × " + quantity
+          : Object.hasOwn(spells, key) ||
+              Object.hasOwn(relics, key) ||
+              Object.hasOwn(uniqueGoods, key)
+            ? key
+            : "",
+      )
+      .join(" · ");
   get("deal").innerHTML =
     "<div>" +
-    label(give) +
-    " × " +
-    qty +
+    render(data.giveItems ?? [{ key: data.give, quantity: data.qty }]) +
     "</div>→<div>" +
-    label(take) +
-    " × " +
-    want +
+    render(data.takeItems ?? [{ key: data.take, quantity: data.want }]) +
     "</div>";
 }

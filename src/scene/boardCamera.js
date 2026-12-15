@@ -45,13 +45,17 @@ export function boardCamera({
       );
       camera.lookAt(0, 0, 0);
       camera.updateMatrixWorld();
-      let x = view.x ?? 0, y = view.y ?? 0;
+      let x = view.x ?? 0,
+        y = view.y ?? 0;
       if (layout.points[view.site]) {
-        const target = world(layout.points[view.site], 0.9).applyMatrix4(camera.matrixWorldInverse);
+        const target = world(layout.points[view.site], 0.9).applyMatrix4(
+          camera.matrixWorldInverse,
+        );
         x = -target.x / pixel;
         y = target.y / pixel;
       }
-      const halfWidth = pixel * w / 2, halfHeight = pixel * h / 2;
+      const halfWidth = (pixel * w) / 2,
+        halfHeight = (pixel * h) / 2;
       camera.left = -halfWidth - x * pixel;
       camera.right = halfWidth - x * pixel;
       camera.top = halfHeight + y * pixel;
@@ -74,10 +78,19 @@ export function boardCamera({
             )
             .join(" "),
         );
-      return {x,y};
+      return { x, y };
     },
     fit(el, w, h, view) {
-      const frame = [yaw, pitch, w, h, view?.zoom, view?.x, view?.y, view?.site].join();
+      const frame = [
+        yaw,
+        pitch,
+        w,
+        h,
+        view?.zoom,
+        view?.x,
+        view?.y,
+        view?.site,
+      ].join();
       if (el.dataset.frame === frame) return;
       el.dataset.frame = frame;
       const offset = this.project(w, h, view);
@@ -102,6 +115,9 @@ export function boardCamera({
         line.setAttribute("points", lines[i]),
       );
       arrangeLabels(el, this.points);
+      scene.traverse((node) => {
+        if (node.userData.boardNumber) node.rotation.z = yaw;
+      });
       renderer.render(scene, camera);
       return offset;
     },

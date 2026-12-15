@@ -54,7 +54,12 @@ test("private room, seat validation, all turns and lobby rematch", async (t) => 
     state = await play(player, "end");
   }
   assert.equal(state.game.over, true);
-  const { record, chronicle, seatOrder } = state.receipt;
+  const { record, chronicle, seatOrder, audit } = state.receipt;
+  assert.equal(audit.start.seedHash, state.game.diceCommitment.seedHash);
+  assert.equal(audit.dice.rolls.length, 80);
+  assert.equal(audit.end.rounds, 10);
+  assert.deepEqual(audit.end.finished, [true, true, true, true]);
+  assert.equal(state.game.rolls, undefined);
   assert.equal(record.humanSeats, 15);
   assert.deepEqual(seatOrder, ["spain", "england", "portugal", "netherlands"]);
   assert.equal(record.rounds, 10);

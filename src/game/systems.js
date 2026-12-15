@@ -1,3 +1,4 @@
+import { matchEvent, uniqueGoods } from "./chain-data.js";
 import { transferGoods, bankRate } from "./engine.js";
 import { WIN_VP, MAX_ROUNDS } from "./backend.generated.mjs";
 import { lanesFor } from "./map/board.mjs";
@@ -30,7 +31,8 @@ export function draw(s, p) {
 export function settings(o = {}) {
   return {
     spread: o.spread === true,
-    quick: !!o.quick,
+    quick: !!o.quick && !o.long,
+    long: o.long === true,
     seconds: [45, 90, 180, 300].includes(o.seconds)
       ? o.seconds
       : o.quick
@@ -49,8 +51,8 @@ export function setup(o, production) {
     }
   return {
     ...config,
-    goal: config.quick ? 5 : WIN_VP,
-    limit: config.quick ? 5 : MAX_ROUNDS,
+    goal: config.long ? 10 : config.quick ? 5 : WIN_VP,
+    limit: config.long ? 15 : config.quick ? 5 : MAX_ROUNDS,
     deadline: Date.now() + config.seconds * 1000,
     production: Object.fromEntries(
       Object.entries(production).map(([k, [i]], n) => [k, [i, pool[n]]]),
@@ -161,12 +163,14 @@ export function ability(s, p, type, id, target) {
     return "bought a spell";
   }
   if (type === "craft") {
-    if (!Object.hasOwn(relics, id) || s.relics[id])
+    const unique = Object.hasOwn(uniqueGoods, id) ? uniqueGoods[id] : null;
+    if ((!Object.hasOwn(relics, id) && !unique) || s.relics[id])
       throw Error("Already claimed");
-    spend(s, p, relics[id][1]);
+    spend(s, p, unique?.recipe ?? relics[id][1]);
     s.relics[id] = { creator: p, owner: p };
     s.history.push({ id, owner: p, round: s.round });
     s.vp[p]++;
+    if (unique) matchEvent(s, "UniqueBuilt", p, unique.id);
     s.over = s.vp[p] >= s.goal;
     return "created the " + id + " · +1 VP";
   }
@@ -228,56 +232,104 @@ function transfer(s, p, q, key, n) {
     s.history.push({ id: key, owner: q, round: s.round });
   }
 }
+export function tradeLines(offer, side) {
+  return (
+    offer[side + "Items"] ?? [
+      {
+        key: offer[side],
+        quantity: offer[side === "give" ? "qty" : "want"] ?? 1,
+      },
+    ]
+  );
+}
+const knownTradeItem = (key) =>
+  (Number.isInteger(key) && key >= 0 && key < 5) ||
+  (typeof key === "string" &&
+    (Object.hasOwn(spells, key) ||
+      Object.hasOwn(relics, key) ||
+      Object.hasOwn(uniqueGoods, key)));
+
+export function offerIssue(s, p, give, take) {
+  const valid = (lines) =>
+    Array.isArray(lines) &&
+    lines.length > 0 &&
+    lines.length <= 12 &&
+    lines.every(
+      (line) =>
+        line &&
+        knownTradeItem(line.key) &&
+        Number.isInteger(line.quantity) &&
+        line.quantity > 0 &&
+        line.quantity <= (typeof line.key === "number" ? 99 : 1),
+    );
+  if (!valid(give) || !valid(take))
+    return "Choose at least one valid item on each side.";
+  const keys = [...give, ...take].map((line) => line.key);
+  if (new Set(keys).size !== keys.length)
+    return "Choose each item only once per offer.";
+  if (give.some(({ key, quantity }) => asset(s, p, key) < quantity))
+    return "Some items you are offering are no longer available.";
+  return "";
+}
 export function deal(s, p, a) {
-  const { type, to, give, take, qty = 1, want = 1 } = a;
-  const o = s.deals.find((x) => x.id === a.deal);
+  const { type, to } = a;
+  const offer = s.deals.find((x) => x.id === a.deal);
   if (type === "trade") {
-    if (
-      !Number.isInteger(to) ||
-      to < 0 ||
-      to > 3 ||
-      to === p ||
-      give === take ||
-      ![qty, want].every((n) => Number.isInteger(n) && n >= 1 && n <= 99) ||
-      asset(s, p, give) < qty ||
-      !(
-        (Number.isInteger(take) && take >= 0 && take < 5) ||
-        (typeof take === "string" &&
-          (Object.hasOwn(spells, take) || Object.hasOwn(relics, take)))
-      ) ||
-      (typeof take === "string" && want !== 1)
-    )
-      throw Error("Invalid offer");
+    if (!Number.isInteger(to) || to < 0 || to > 3 || to === p)
+      throw Error("Choose another captain");
+    const giveItems = tradeLines(a, "give"),
+      takeItems = tradeLines(a, "take");
+    const issue = offerIssue(s, p, giveItems, takeItems);
+    if (issue) throw Error(issue);
     s.deals = s.deals.filter(
       (x) => !((x.from === p && x.to === to) || (x.from === to && x.to === p)),
     );
-    s.deals.push({ id: ++s.serial, from: p, to, give, take, qty, want });
+    s.deals.push({ id: ++s.serial, from: p, to, giveItems, takeItems });
     return;
   }
-  if (!o || (type === "cancel" ? o.from : o.to) !== p)
+  if (!offer || (type === "cancel" ? offer.from : offer.to) !== p)
     throw Error("Offer expired");
   if (type === "accept") {
-    if (![o.from, p].includes(s.turn))
+    if (![offer.from, p].includes(s.turn))
       throw Error("Wait for either captain’s turn");
-    if (asset(s, o.from, o.give) < o.qty || asset(s, p, o.take) < o.want)
-      throw Error("Goods changed. Revise offer.");
-    const delta =
-      Number(Object.hasOwn(spells, o.give)) -
-      Number(Object.hasOwn(spells, o.take));
-    if (s.hands[p].length + delta > 5 || s.hands[o.from].length - delta > 5)
+    const give = tradeLines(offer, "give"),
+      take = tradeLines(offer, "take");
+    for (const [captain, lines] of [
+      [offer.from, give],
+      [p, take],
+    ]) {
+      const missing = lines.find(
+        ({ key, quantity }) => asset(s, captain, key) < quantity,
+      );
+      if (missing) {
+        const labels = ["Timber", "Silver", "Sugar", "Spice", "Gold"];
+        throw Error(
+          (captain === p ? "You are" : "The other captain is") +
+            " short on " +
+            (labels[missing.key] ?? missing.key) +
+            ". Revise the offer.",
+        );
+      }
+    }
+    const spellCount = (lines) =>
+      lines.filter(({ key }) => Object.hasOwn(spells, key)).length;
+    const delta = spellCount(give) - spellCount(take);
+    if (s.hands[p].length + delta > 5 || s.hands[offer.from].length - delta > 5)
       throw Error("Hand full");
-    if (typeof o.give === "number" && typeof o.take === "number")
-      transferGoods(s, o);
+    if ([...give, ...take].every((line) => typeof line.key === "number"))
+      transferGoods(s, offer);
     else {
-      transfer(s, o.from, p, o.give, o.qty);
-      transfer(s, p, o.from, o.take, o.want);
+      for (const { key, quantity } of give)
+        transfer(s, offer.from, p, key, quantity);
+      for (const { key, quantity } of take)
+        transfer(s, p, offer.from, key, quantity);
     }
   }
-  s.deals = s.deals.filter((x) => x !== o);
+  s.deals = s.deals.filter((x) => x !== offer);
 }
 export function privateView(s, p) {
   if (!s) return null;
-  const { chronicle, ...view } = s;
+  const { chronicle, matchEvents, rolls, ...view } = s;
   return {
     ...view,
     hands: s.hands.map((h, q) => (p === q ? h : h.map(() => null))),

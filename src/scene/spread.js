@@ -18,7 +18,10 @@ const world = ([x, z], y = 0.45) => new T.Vector3(x, y, z);
 function ground(scene, meshes) {
   const paint = new T.MeshLambertMaterial({ side: T.DoubleSide });
   const small = [];
-  const coloredPaint = new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
+  const coloredPaint = new T.MeshLambertMaterial({
+    side: T.DoubleSide,
+    vertexColors: true,
+  });
   for (const { v, i, instances, colors } of meshes) {
     const raw = new T.BufferGeometry();
     raw.setAttribute("position", new T.Float32BufferAttribute(v, 3));
@@ -31,8 +34,12 @@ function ground(scene, meshes) {
       facePaint.set(hex);
       for (let j = 0; j < 3; j++) facePaint.toArray(palette, index * 9 + j * 3);
     });
-    if (colors) geo.setAttribute("color", new T.BufferAttribute(palette,3));
-    const batch = new T.InstancedMesh(geo, colors ? coloredPaint : paint, instances.length);
+    if (colors) geo.setAttribute("color", new T.BufferAttribute(palette, 3));
+    const batch = new T.InstancedMesh(
+      geo,
+      colors ? coloredPaint : paint,
+      instances.length,
+    );
     instances.forEach(([hex, ...m], index) => {
       const mat = new T.Matrix4().fromArray(m),
         color = new T.Color(hex);
@@ -40,7 +47,8 @@ function ground(scene, meshes) {
         const part = geo.clone().applyMatrix4(mat);
         const values = new Float32Array(part.attributes.position.count * 3);
         for (let j = 0; j < values.length; j += 3) color.toArray(values, j);
-        if (!colors) part.setAttribute("color", new T.BufferAttribute(values, 3));
+        if (!colors)
+          part.setAttribute("color", new T.BufferAttribute(values, 3));
         small.push(part);
       } else {
         batch.setMatrixAt(index, mat);
@@ -94,7 +102,12 @@ export async function spreadBoard() {
   sun.position.set(-40, 85, 30);
   const pieces = new T.Group(),
     ghost = new T.Group();
-  scene.add(new T.HemisphereLight(0xfff9ee, 0x95b4c0, 1.13), sun, pieces, ghost);
+  scene.add(
+    new T.HemisphereLight(0xfff9ee, 0x95b4c0, 1.13),
+    sun,
+    pieces,
+    ghost,
+  );
   ground(scene, data.meshes);
   const layout = { points: {}, paths: {} },
     routes = [];
@@ -187,6 +200,54 @@ export async function spreadBoard() {
       );
     if (upgrade) place("house-03", x + 0.38, z - 1.45, p, 0.46, 0, 1, parent);
   }
+  const tile = new T.CylinderGeometry(0.79, 0.83, 0.17, 6);
+  const rim = new T.CylinderGeometry(0.66, 0.67, 0.06, 36);
+  const disc = new T.PlaneGeometry(1.27, 1.27);
+  const trim = new T.MeshStandardMaterial({ color: 0xcfa75d, roughness: 0.72 });
+  const numberPaint = new Map();
+  function numberToken(x, z, number, owner) {
+    const tint = colors[owner] ?? 0x24394d;
+    const key = number + "/" + tint;
+    if (!numberPaint.has(key)) {
+      const label = document.createElement("canvas");
+      label.width = label.height = 256;
+      const ctx = label.getContext("2d");
+      ctx.fillStyle = "#fbecd1";
+      ctx.beginPath();
+      ctx.arc(128, 128, 127, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#14293b";
+      ctx.font = "bold 164px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(number), 128, 138);
+      const map = new T.CanvasTexture(label);
+      map.colorSpace = T.SRGBColorSpace;
+      map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      numberPaint.set(key, {
+        base: new T.MeshStandardMaterial({ color: tint, roughness: 0.81 }),
+        label: new T.MeshBasicMaterial({
+          map,
+          transparent: true,
+          alphaTest: 0.5,
+        }),
+      });
+    }
+    const mat = numberPaint.get(key);
+    const base = new T.Mesh(tile, mat.base),
+      top = new T.Mesh(rim, trim);
+    const face = new T.Mesh(disc, mat.label);
+    base.position.set(x, 0.54, z);
+    top.position.set(x, 0.65, z);
+    face.position.set(x, 0.683, z);
+    face.rotation.x = -Math.PI / 2;
+    face.userData.boardNumber = true;
+    pieces.add(base, top, face);
+  }
+  const roadSegment = new T.BoxGeometry(1, 0.085, 0.44);
+  const roadPaint = colors.map(
+    (color) => new T.MeshStandardMaterial({ color, roughness: 0.92 }),
+  );
   function draw(s) {
     pieces.clear();
     mixers = [];
@@ -195,19 +256,7 @@ export async function spreadBoard() {
       const p = s.ports[id],
         home = homesFor(s).includes(id),
         prod = s.production[id];
-      place(
-        id === "cape"
-          ? "lighthouse"
-          : home
-            ? "clock-house"
-            : s.colonies[id]
-              ? "house-02"
-              : "house-01",
-        x - 0.35,
-        z - 0.42,
-        p,
-      );
-      if (prod) place(goods[prod[0]].toLowerCase(), x + 1.43, z, p);
+      if (prod) numberToken(x + 0.55, z + 1.73, prod[1], p);
       if (id === "amsterdam") place("windmill", x + 1.16, z - 1.84, p);
       if (p != null) {
         building(id, home || s.colonies[id], p, pieces);
@@ -227,21 +276,36 @@ export async function spreadBoard() {
         from.copy(to);
         to.copy(temp);
       }
-      if (kind === "Bridge" && !partial) {
-        const mid = from.clone().lerp(to, 0.5);
-        place(
-          "bridge",
-          mid.x,
-          mid.z,
-          p,
-          0.51,
-          Math.atan2(from.z - to.z, to.x - from.x),
-        );
-      } else if (kind !== "Sea") {
-        const n = Math.ceil(from.distanceTo(to) / 1.3);
-        for (let j = 1; j < n * (partial ? partial.done / count : 1); j++) {
-          const pos = from.clone().lerp(to, j / n);
-          place("standard", pos.x, pos.z, p, 0.56, 0, 0.36);
+      if (kind !== "Sea") {
+        const length = from.distanceTo(to),
+          angle = Math.atan2(from.z - to.z, to.x - from.x);
+        const built = partial ? partial.done / count : 1;
+        const n = Math.max(1, Math.ceil(length / 0.85));
+        for (let j = 0; j < Math.floor(n * built); j++) {
+          const t = (j + 0.5) / n;
+          if (t * length < 1.15 || (1 - t) * length < 1.15) continue;
+          const v = from.clone().lerp(to, t);
+          const isLand = data.land.some(
+            ([x, z]) => (x - v.x) ** 2 + (z - v.z) ** 2 < 0.55 ** 2,
+          );
+          if (!isLand || (kind === "Bridge" && Math.abs(t - 0.5) < 0.18)) {
+            const deck = place(
+              "bridge",
+              v.x,
+              v.z,
+              p,
+              isLand ? 0.51 : 0.27,
+              angle,
+            );
+            deck.scale.x *= length / n / 2.66;
+            deck.scale.y *= 0.82;
+          } else {
+            const paving = new T.Mesh(roadSegment, roadPaint[p]);
+            paving.position.set(v.x, 0.5, v.z);
+            paving.rotation.y = angle;
+            paving.scale.x = length / n;
+            pieces.add(paving);
+          }
         }
       } else {
         const paths = partial?.reverse ? segments.slice().reverse() : segments;

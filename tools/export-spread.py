@@ -11,7 +11,10 @@ docks={}
 meshes={}
 # These props stay in the same place for every player. PortKit supplies
 # buildings, docks and flags that change with gameplay.
-town_props = {'Step', 'Brass', 'chest', 'lid', 'Barrel', 'Hoop', 'Rock', 'Tower', 'Eaves', 'Spire'}
+town_props = {'Step', 'Brass', 'chest', 'lid', 'Barrel', 'Hoop', 'Rock', 'Tower', 'Eaves', 'Spire',
+              'Limewash', 'Terracotta', 'Door', 'Shutters', 'Chimney',
+              'Field', 'Cane', 'Blade', 'Timber', 'End grain', 'Ore', 'Facet',
+              'Silver', 'Crystal', 'Jar', 'Spice', 'Beacon'}
 palettes = {}
 def face_colors(mesh):
     uv = mesh.uv_layers.active
@@ -62,7 +65,8 @@ for col in bpy.data.collections:
         matrix=(rotate @ o.matrix_world).transposed()
         meshes[d.name]['instances'].append([int(color,16)]+[round(x,5) for row in matrix for x in row])
 dest=root/'src/scene/spread-terrain.json'
-data=dict(points=points,docks=docks,meshes=list(meshes.values()))
+data=dict(points=points,docks=docks,meshes=list(meshes.values()),
+          land=[[round((c['x']-1200)/plan['dx'],3),round((c['y']-735)/plan['dx'],3)] for c in plan['cells']])
 
 # Keep shipping lanes offshore. Inland cities use a short land approach.
 import heapq

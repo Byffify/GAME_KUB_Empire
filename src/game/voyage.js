@@ -74,6 +74,8 @@ export const fresh = (first = 0, config = {}) => ({
   over: false,
   log: [],
   chronicle: [],
+  matchEvents: [],
+  skinIds: [null, null, null, null],
   event: null,
   delivered: [0, 0, 0, 0],
 });
@@ -165,13 +167,41 @@ export function planDelivery(s, p = s.turn, destination = contract(s)[0]) {
 
 function event(s) {
   const p = s.turn;
-  if (Math.random() < 0.5) {
-    s.cargo[p][4]++;
-    s.event = "Sunken treasure · " + nations[p] + " finds 1 Gold.";
-  } else {
+  const storm =
+    s.long &&
+    s.round === 9 &&
+    lanesFor(s).find(
+      (l) =>
+        s.edges[l.id] != null &&
+        laneInfo(s, l.id).kind === "Sea" &&
+        s.blocks[l.id] !== s.round,
+    );
+  let title, detail;
+  if (storm) {
+    s.blocks[storm.id] = s.round;
+    title = "Sea storm";
+    detail =
+      storm.id
+        .split("--")
+        .map((x) => x.replaceAll("_", " "))
+        .join(" – ") + " closes until the end of this round.";
+  } else if (s.long ? s.round === 6 : Math.random() >= 0.5) {
     s.calm = s.round;
-    s.event = "Ceasefire · No raids or blockades this round.";
+    title = "Ceasefire";
+    detail = "All captains are protected from raids and blockades this round.";
+  } else {
+    s.cargo[p][4]++;
+    title = "Sunken treasure";
+    detail = nations[p] + " gains 1 Gold immediately.";
   }
+  s.worldEvent = {
+    round: s.round,
+    title,
+    detail,
+    until: storm || s.calm === s.round ? s.round : null,
+  };
+  (s.worldEvents ??= []).push(s.worldEvent);
+  s.event = title + " · " + detail;
   log(s, s.event);
 }
 export function roll(s) {
@@ -324,7 +354,7 @@ export function end(s) {
     }
     s.round++;
     if (!--s.left) next(s);
-    if (s.round === 5) event(s);
+    if (s.long ? [3, 6, 9, 12].includes(s.round) : s.round === 5) event(s);
   }
   const stock = s.cargo[s.turn];
   if (s.round > 1) {

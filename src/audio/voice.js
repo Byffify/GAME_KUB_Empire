@@ -1,21 +1,23 @@
 import { icon } from "../art";
 let active;
 export function voiceButton() {
-  const btn = document.querySelector("[data-a=mic]");
-  if (!btn) return;
+  const buttons = document.querySelectorAll("[data-a=mic]");
+  if (!buttons.length) return;
   const count = active
     ? [...active.peers.values()].filter(
         (p) => p.connectionState === "connected",
       ).length
     : 0;
-  btn.classList.toggle("talking", !!active);
-  btn.title = active
-    ? "Leave voice · " + count + " connected"
-    : "Join voice chat";
-  btn.setAttribute("aria-label", btn.title);
-  btn.innerHTML =
-    icon(active ? "Mic" : "MicOff", 20) +
-    (active ? "<small>" + count + "</small>" : "");
+  for (const btn of buttons) {
+    btn.classList.toggle("talking", !!active);
+    btn.title = active
+      ? "Leave voice · " + count + " connected"
+      : "Join voice chat";
+    btn.setAttribute("aria-label", btn.title);
+    btn.innerHTML =
+      icon(active ? "Mic" : "MicOff", 20) +
+      (active ? "<small>" + count + "</small>" : "");
+  }
 }
 export function stopVoice() {
   const call = active;

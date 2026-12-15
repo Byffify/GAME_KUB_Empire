@@ -1,3 +1,5 @@
+import { auditedRoll, markSeat, startAudit } from "./chain-match.js";
+import { bindDice } from "../src/game/engine.js";
 import { receipt } from "./finish.js";
 import { createHmac } from "node:crypto";
 function ice(id) {
@@ -31,15 +33,30 @@ function advance(r) {
   const s = r.game;
   if (!s || s.over) return;
   if (Date.now() >= s.deadline) {
+    if (!r.members.some((m) => m.seat === s.turn && connected(m)))
+      markSeat(s, s.turn, "replaced");
     if (!s.dice.length) roll(s);
     end(s);
     r.rev++;
   }
-  while (!s.over && !r.members.some((m) => m.seat === s.turn && connected(m))) {
-    if (!r.members.some(connected)) break;
-    bot(s);
-    r.rev++;
-  }
+  if (
+    !s.over &&
+    !r.members.some((m) => m.seat === s.turn && connected(m)) &&
+    r.members.some(connected)
+  ) {
+    r.botDue ??= Date.now() + 750;
+    if (Date.now() >= r.botDue) {
+      markSeat(s, s.turn, "replaced");
+      if (s.dice.length) {
+        bot(s);
+        r.botDue = null;
+      } else {
+        roll(s);
+        r.botDue = Date.now() + 950;
+      }
+      r.rev++;
+    }
+  } else r.botDue = null;
   const valid = s.deals.filter((o) =>
     [o.from, o.to].every((p) =>
       r.members.some((m) => m.seat === p && connected(m)),
@@ -205,6 +222,7 @@ export function service() {
       };
     }
     if (op === "leave") {
+      markSeat(r.game, m.seat, "left");
       r.members = r.members.filter((t) => t !== m);
       r.rev++;
       if (!r.members.length) rooms.delete(code);
@@ -247,6 +265,9 @@ export function service() {
           r.game = fresh(m.seat, r.config);
           r.game.humans = r.members.map((t) => t.seat);
           r.game.matchId = randomBytes(16).toString("hex");
+          const game = r.game;
+          startAudit(game);
+          bindDice(game, (p, source) => auditedRoll(game, p, source));
         } else fail("Action unavailable");
       } else if (op === "play" && action) {
         if (
@@ -268,6 +289,12 @@ export function service() {
       me: m.seat,
       now,
       config: r.config,
+      chain: {
+        status: "off",
+        walletAvailable: false,
+        shopAvailable: false,
+        leaderboardAvailable: false,
+      },
       game: privateView(r.game, m.seat),
       chat: r.chat,
       members: r.members.map(({ name, seat, ready, seen }) => ({
@@ -278,7 +305,11 @@ export function service() {
       })),
     };
     if (r.game?.over) {
-      r.receipt ??= receipt(r.game);
+      if (!r.receipt)
+        r.receipt = receipt(
+          r.game,
+          r.members.filter(connected).map((member) => member.seat),
+        );
       result.receipt = await r.receipt;
     }
     return result;
