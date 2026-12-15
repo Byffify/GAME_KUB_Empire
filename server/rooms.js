@@ -324,6 +324,7 @@ export function service({ chain } = {}) {
         status: liveChain ? "ready" : "off",
         walletAvailable: !!liveChain?.auth,
         chainId: liveChain?.chainId ?? null,
+        crown: liveChain?.crown ?? null,
         shopAvailable: false,
         leaderboardAvailable: false,
       },

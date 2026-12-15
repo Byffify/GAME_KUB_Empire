@@ -63,6 +63,11 @@ try {
   await wait(a, "#world canvas");
   await wait(a, "canvas[data-engine=three]");
   await snap(a, "board");
+  await hit(a, "actions");
+  await a.getByText("Routes & bridges", { exact: true }).waitFor();
+  await hit(a, "close", "world-event");
+  await a.getByText(/round 2 begins/).waitFor();
+  await hit(a, "close");
   await a.setViewportSize({ width: 844, height: 390 });
   await a.waitForTimeout(400);
   await snap(a, "landscape");
@@ -104,6 +109,7 @@ try {
   for (let i = 0; i < 9 && (await a.locator(".board").count()); i++)
     await hit(a, "roll", "end");
   await wait(a, ".result");
+  await a.locator(".results-summary .result-stats").waitFor();
   await snap(a, "result");
   await hit(a, "return", "start", "pause", "leave", "exit");
   await hit(a, "online");
@@ -123,6 +129,11 @@ try {
     assert.equal(await p.locator(".roads polyline").count(), 27);
   }
   await snap(b, "board-mobile");
+  await hit(b, "crew-panel");
+  assert.equal(await b.locator("dialog .crew-menu button").count(), 4);
+  await b.locator('dialog [data-a="captain:0"]').click();
+  await b.getByText("Home and held ports", { exact: true }).waitFor();
+  await hit(b, "close");
   await hit(a, "chat");
   await a.fill("#msg", "Ready to trade?");
   await a.locator("#message button").click();

@@ -120,9 +120,20 @@ export function updateTrade(r) {
     p = r.me,
     to = +get("partner").value,
     isBank = to === -1;
-  document
-    .querySelector(".trade-sheet")
-    ?.classList.toggle("bank-trade", isBank);
+  const sheet = document.querySelector(".trade-sheet");
+  if (isBank && !sheet.classList.contains("bank-trade")) {
+    for (const id of ["qty", "want"])
+      get(id).dataset.peerQuantity = get(id).value;
+  } else if (!isBank && sheet.classList.contains("bank-trade")) {
+    for (const id of ["qty", "want"])
+      get(id).value = get(id).dataset.peerQuantity ?? "1";
+  }
+  sheet.classList.toggle("bank-trade", isBank);
+  get("trade-explainer").textContent = isBank
+    ? "Exchange " +
+      bank(s, p) +
+      " of one resource for 1 of another. The bank opens after your roll."
+    : "Offer any bundle to another captain. The exchange happens only when they accept.";
   for (const el of document.querySelectorAll(".bundle-row")) {
     const select = el.querySelector("select"),
       input = el.querySelector("input"),
@@ -130,7 +141,22 @@ export function updateTrade(r) {
     input.disabled = isBank || typeof k === "string";
     if (input.disabled && (!isBank || !el.querySelector(".trade-remove")))
       input.value = isBank && input.id === "qty" ? bank(s, p) : 1;
-    get(select.id + "-art").innerHTML = typeof k === "number" ? item(k) : "✦";
+    for (const option of select.options)
+      option.disabled = isBank && !/^\d+$/.test(option.value);
+    if (isBank && typeof k !== "number" && !el.querySelector(".trade-remove"))
+      select.selectedIndex = select.id === "give" ? 0 : 1;
+    const selected = key(select.id);
+    get(select.id + "-art").innerHTML =
+      typeof selected === "number" ? item(selected) : "✦";
+    if (el.dataset.side === "give" && !el.querySelector(".trade-remove")) {
+      if (!el.querySelector(".trade-stock"))
+        el.insertAdjacentHTML(
+          "beforeend",
+          '<small class="trade-stock"></small>',
+        );
+      el.querySelector(".trade-stock").textContent =
+        "In your hold: " + asset(s, p, selected);
+    }
   }
   for (const button of document.querySelectorAll(".trade-peer"))
     button.setAttribute("aria-pressed", button.dataset.a === "partner:" + to);

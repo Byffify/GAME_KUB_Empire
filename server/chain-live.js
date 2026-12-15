@@ -30,6 +30,7 @@ export function createLive(sdk, makeChain, { explorer = EXPLORER, auth = null, c
     enabled: true,
     explorer,
     chainId,
+    crown: process.env.CROWN_ADDRESS || null,
     auth, // challenge / verify / release, or null when wallets are not offered
     /** Same shape as localDiceSource, so startAudit takes it unchanged. */
     diceSource: () => sdk.chainDiceSource(),
