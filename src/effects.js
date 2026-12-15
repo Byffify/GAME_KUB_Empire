@@ -2,6 +2,7 @@ import { uniqueGoods } from "./game/chain-data.js";
 import { spells, relics, bank, asset, offerIssue } from "./game/systems.js";
 import { item } from "./art";
 import { goods, nations } from "./game/voyage";
+import { fx } from "./audio/player";
 const sides = ["", "5", "19", "159", "1379", "13579", "134679"];
 const rotations = [
   [0, 0],
@@ -27,6 +28,11 @@ export function effects(prev, r) {
     diff.some((x) => x < 0) &&
     prev.turn === s.turn;
   if (rolled) {
+    // Your own roll already plays through play("roll"); other captains rolls are heard here.
+    if (s.turn !== r.me) {
+      fx("dice-roll");
+      setTimeout(() => fx("dice-stop"), 720);
+    }
     const result = document.createElement("div");
     document.querySelector(".rollfx")?.remove();
     result.className = "rollfx";
