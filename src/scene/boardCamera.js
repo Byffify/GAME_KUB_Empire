@@ -29,25 +29,34 @@ export function boardCamera({
     tilt(flat) {
       pitch = flat ? 1.48 : startPitch;
     },
-    project(w, h) {
+    project(w, h, view = {}) {
       const cx = Math.cos(yaw),
         sx = Math.sin(yaw),
         sy = Math.sin(pitch);
       const width = sizeX * Math.abs(cx) + sizeZ * Math.abs(sx),
         height = (sizeX * Math.abs(sx) + sizeZ * Math.abs(cx)) * sy + 3.4;
       const span = Math.max(width, h ? (height * w) / h : width);
-      camera.left = -span / 2;
-      camera.right = span / 2;
-      camera.top = (span * h) / w / 2;
-      camera.bottom = -camera.top;
+      const zoom = view.zoom ?? 1;
+      const pixel = span / w / zoom;
       camera.position.set(
         sx * Math.cos(pitch) * distance,
         sy * distance,
         cx * Math.cos(pitch) * distance,
       );
       camera.lookAt(0, 0, 0);
-      camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
+      let x = view.x ?? 0, y = view.y ?? 0;
+      if (layout.points[view.site]) {
+        const target = world(layout.points[view.site], 0.9).applyMatrix4(camera.matrixWorldInverse);
+        x = -target.x / pixel;
+        y = target.y / pixel;
+      }
+      const halfWidth = pixel * w / 2, halfHeight = pixel * h / 2;
+      camera.left = -halfWidth - x * pixel;
+      camera.right = halfWidth - x * pixel;
+      camera.top = halfHeight + y * pixel;
+      camera.bottom = -halfHeight + y * pixel;
+      camera.updateProjectionMatrix();
       const project = (v) => {
         v.project(camera);
         return [(v.x + 1) * 50, (1 - v.y) * 50];
@@ -65,21 +74,25 @@ export function boardCamera({
             )
             .join(" "),
         );
+      return {x,y};
     },
-    fit(el, w, h) {
-      if (el.dataset.frame === [yaw, pitch, w, h].join()) return;
-      el.dataset.frame = [yaw, pitch, w, h].join();
-      this.project(w, h);
-      const scale = Math.min(1.5, devicePixelRatio, 2096 / w, 1500 / h);
+    fit(el, w, h, view) {
+      const frame = [yaw, pitch, w, h, view?.zoom, view?.x, view?.y, view?.site].join();
+      if (el.dataset.frame === frame) return;
+      el.dataset.frame = frame;
+      const offset = this.project(w, h, view);
+      const scale = Math.min(2, devicePixelRatio, 2560 / w, 1920 / h);
       if (
         canvas.width !== Math.floor(w * scale) ||
         canvas.height !== Math.floor(h * scale)
       )
         renderer.setSize(w * scale, h * scale, false);
       for (const [id, [u, v]] of Object.entries(this.points)) {
+        const visible = !view || (u >= 1 && u <= 99 && v >= 1 && v <= 99);
         for (const node of el.querySelectorAll(
-          '[data-stem="' + id + '"],.port-dot[data-a="city:' + id + '"]',
+          '[data-stem="' + id + '"],[data-a="city:' + id + '"]',
         )) {
+          node.hidden = !visible;
           node.style.left = u + "%";
           node.style.top = v + "%";
         }
@@ -90,6 +103,7 @@ export function boardCamera({
       );
       arrangeLabels(el, this.points);
       renderer.render(scene, camera);
+      return offset;
     },
   };
 }

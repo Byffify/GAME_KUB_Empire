@@ -52,7 +52,7 @@ export function arrangeLabels(world, points, player) {
   const w = world.offsetWidth,
     h = world.offsetHeight,
     occupied = [];
-  const labels = [...world.querySelectorAll(".pin")];
+  const labels = [...world.querySelectorAll(".pin:not([hidden])")];
   const boxes = labels.map((el) => {
     const id = el.dataset.a.split(":")[1],
       [u, v] = points[id];

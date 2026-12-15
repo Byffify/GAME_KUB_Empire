@@ -45,6 +45,7 @@ let room = null,
   boards = new Map(),
   loading = new Set(),
   zoom = 1,
+  focusedCity = null,
   x = 0,
   y = 0,
   drag,
@@ -167,6 +168,7 @@ function go(to) {
     angle = innerWidth < 700 ? 1 : 0;
     table = false;
     zoom = 1;
+    focusedCity = null;
     x = y = 0;
     window.scrollTo(0, 0);
   }
@@ -720,6 +722,7 @@ document.addEventListener("click", async (e) => {
       angle = (angle + 1) % 4;
       x = y = 0;
       zoom = 1;
+    focusedCity = null;
       render();
       break;
     case "table":
@@ -759,6 +762,7 @@ document.addEventListener("click", async (e) => {
     case "quick":
       move("deliver", id);
       break;
+    case "focus":
     case "locate": {
       dialog.close();
       if (model?.live) {
@@ -831,13 +835,23 @@ document.addEventListener("click", async (e) => {
         model?.reset?.();
         table = false;
         zoom = 1;
+    focusedCity = null;
         x = y = 0;
-      } else zoom *= a === "plus" ? 1.2 : 1 / 1.2;
+      } else {
+        zoomAt(a === "plus" ? 1.25 : 0.8);
+        break;
+      }
       pan();
       break;
   }
 });
 function focusSite(id) {
+  if (model?.live) {
+    focusedCity = id;
+    zoom = Math.max(zoom, model.canvas.dataset.board === "world" ? 5 : 2.6);
+    pan();
+    return;
+  }
   zoom = Math.max(zoom, 1.65);
   pan();
   const [u, v] = positions()[id],
@@ -846,11 +860,46 @@ function focusSite(id) {
   y = (0.47 - v / 100) * el.offsetHeight;
   pan();
 }
+function zoomAt(factor, clientX, clientY) {
+  const map = $("#map");
+  if (!map) return;
+  const before = zoom;
+  zoom = Math.max(1, Math.min(model?.live ? 12 : 3, zoom * factor));
+  if (model?.live && before !== zoom) {
+    if (clientX != null) {
+      const rect = map.getBoundingClientRect();
+      const dx = clientX - rect.left - rect.width / 2;
+      const dy = clientY - rect.top - rect.height / 2;
+      x = dx + (x - dx) * zoom / before;
+      y = dy + (y - dy) * zoom / before;
+      focusedCity = null;
+    } else {
+      x *= zoom / before;
+      y *= zoom / before;
+    }
+    if (zoom === 1) {
+      x = y = 0;
+      focusedCity = null;
+    }
+  }
+  pan();
+}
 function pan() {
   const map = $("#map"),
     world = $("#world");
   if (!map) return;
-  zoom = Math.max(1, Math.min(3, zoom));
+  if (model?.live) {
+    const w = map.clientWidth, h = map.clientHeight;
+    if (!w || !h) return;
+    Object.assign(world.style, {width: w + "px", height: h + "px", transform:"translate(-50%,-50%)"});
+    if (!focusedCity) {
+      x = Math.max(-w * zoom / 2, Math.min(w * zoom / 2, x));
+      y = Math.max(-h * zoom / 2, Math.min(h * zoom / 2, y));
+    }
+    const offset = model.fit(world, w, h, {zoom,x,y,site:focusedCity});
+    if (offset) ({x,y} = offset);
+    return;
+  }
   const portrait = model?.live
     ? map.clientHeight > map.clientWidth
     : model?.hex && angle % 2;
@@ -886,10 +935,6 @@ function pan() {
         ? " perspective(1900px) rotateX(22deg) scale(.90)"
         : ""),
   });
-  if (model?.live) {
-    model.fit(world, w, h);
-    return;
-  }
   if (model?.hex && world.dataset.measure !== w + "-" + h) {
     arrangeLabels(world, model.points);
     world.dataset.measure = w + "-" + h;
@@ -922,6 +967,7 @@ window.onpointermove = (e) => {
       pan();
       return;
     }
+    focusedCity = null;
     x = drag.x + dx;
     y = drag.y + dy;
     pan();
@@ -929,12 +975,16 @@ window.onpointermove = (e) => {
 };
 window.onpointerup = () => setTimeout(() => (drag = null), 0);
 window.onpointercancel = () => (drag = null);
-window.onwheel = (e) => {
+window.addEventListener("wheel", (e) => {
   if (!dialog.open && e.target.closest("#world")) {
-    zoom *= e.deltaY < 0 ? 1.1 : 0.91;
-    pan();
+    e.preventDefault();
+    zoomAt(e.deltaY < 0 ? 1.18 : 1/1.18, e.clientX, e.clientY);
   }
-};
+}, {passive:false});
+window.addEventListener("dblclick", e => {
+  if (!dialog.open && e.target.closest("#world") && !e.target.closest("button"))
+    zoomAt(1.55, e.clientX, e.clientY);
+});
 dialog.addEventListener("close", () => {
   if (dialog.classList.contains("preview")) {
     dialog.classList.remove("preview");

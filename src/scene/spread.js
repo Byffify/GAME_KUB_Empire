@@ -18,13 +18,21 @@ const world = ([x, z], y = 0.45) => new T.Vector3(x, y, z);
 function ground(scene, meshes) {
   const paint = new T.MeshLambertMaterial({ side: T.DoubleSide });
   const small = [];
-  for (const { v, i, instances } of meshes) {
+  const coloredPaint = new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
+  for (const { v, i, instances, colors } of meshes) {
     const raw = new T.BufferGeometry();
     raw.setAttribute("position", new T.Float32BufferAttribute(v, 3));
     raw.setIndex(i);
     const geo = raw.toNonIndexed();
     geo.computeVertexNormals();
-    const batch = new T.InstancedMesh(geo, paint, instances.length);
+    const facePaint = new T.Color();
+    const palette = new Float32Array(geo.attributes.position.count * 3);
+    colors?.forEach((hex, index) => {
+      facePaint.set(hex);
+      for (let j = 0; j < 3; j++) facePaint.toArray(palette, index * 9 + j * 3);
+    });
+    if (colors) geo.setAttribute("color", new T.BufferAttribute(palette,3));
+    const batch = new T.InstancedMesh(geo, colors ? coloredPaint : paint, instances.length);
     instances.forEach(([hex, ...m], index) => {
       const mat = new T.Matrix4().fromArray(m),
         color = new T.Color(hex);
@@ -32,7 +40,7 @@ function ground(scene, meshes) {
         const part = geo.clone().applyMatrix4(mat);
         const values = new Float32Array(part.attributes.position.count * 3);
         for (let j = 0; j < values.length; j += 3) color.toArray(values, j);
-        part.setAttribute("color", new T.BufferAttribute(values, 3));
+        if (!colors) part.setAttribute("color", new T.BufferAttribute(values, 3));
         small.push(part);
       } else {
         batch.setMatrixAt(index, mat);
@@ -82,11 +90,11 @@ export async function spreadBoard() {
   canvas.dataset.board = "world";
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-60, 60, 30, -30, 0.1, 320);
-  const sun = new T.DirectionalLight(0xfff1d4, 2);
+  const sun = new T.DirectionalLight(0xfff1d4, 2.35);
   sun.position.set(-40, 85, 30);
   const pieces = new T.Group(),
     ghost = new T.Group();
-  scene.add(new T.HemisphereLight(0xfff9ee, 0xb9dfe2, 1.8), sun, pieces, ghost);
+  scene.add(new T.HemisphereLight(0xfff9ee, 0x95b4c0, 1.13), sun, pieces, ghost);
   ground(scene, data.meshes);
   const layout = { points: {}, paths: {} },
     routes = [];
