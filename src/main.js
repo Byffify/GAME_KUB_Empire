@@ -12,6 +12,7 @@ import { animateHarbor } from "./scene/landing";
 import { arrangeLabels } from "./scene/hexBoard";
 import { effects, updateTrade } from "./effects";
 import { voiceButton, stopVoice, startVoice } from "./audio/voice";
+import { signWithWallet } from "./wallet";
 let angle = 0,
   table = false,
   unread = false,
@@ -576,6 +577,21 @@ document.addEventListener("click", async (e) => {
     case "back-result":
       reviewingBoard = false;
       go("result");
+      break;
+    case "wallet": {
+      try {
+        notify("Check your wallet to sign. This costs no gas.");
+        const { nonce, message } = await api({ op: "wallet-challenge", ...session() });
+        const { address, signature } = await signWithWallet(room.chain?.chainId, message);
+        await send("wallet-verify", { nonce, address, signature });
+        notify("Wallet bound ✓");
+      } catch (err) {
+        notify(err.message);
+      }
+      break;
+    }
+    case "wallet-clear":
+      send("wallet-clear");
       break;
     case "skins":
     case "skin-preview":

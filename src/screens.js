@@ -611,9 +611,15 @@ export function nationalCatalog(r) {
       })
       .join("")}</div>${B("legacy-relics", "Browse utility relics", "wide")}`;
 }
+function walletControl(r) {
+  if (r.solo || !r.chain?.walletAvailable || r.game) return "";
+  return r.wallet
+    ? `<small class="wallet-bound">Wallet ${esc(r.wallet.slice(0, 6))}…${esc(r.wallet.slice(-4))} bound ✓</small>${B("wallet-clear", "Unbind wallet", "wide")}`
+    : B("wallet", "Connect wallet", "wide");
+}
 function chainLobby(r) {
   return `<section class="chain-strip"><div><b>KUB match record</b><small>${r.solo ? "Solo practice" : r.chain?.walletAvailable ? "Wallet rewards require binding before Start" : "Local records available · Wallet rewards offline"}</small></div>
-    ${B("skins", "Skin shop", "wide")}${B("leaderboard", "Leaderboard", "wide")}</section>`;
+    ${walletControl(r)}${B("skins", "Skin shop", "wide")}${B("leaderboard", "Leaderboard", "wide")}</section>`;
 }
 function chainResult(r) {
   const c = r.receipt?.chain ?? { status: "off" };
@@ -632,7 +638,7 @@ function chainResult(r) {
             ? "Local record · KUB recording offline"
             : "Practice match";
   return `<section class="chain-result"><b>${status}</b>
-    ${c.status === "confirmed" && hash ? `<a target="_blank" rel="noopener noreferrer" href="https://testnet.kubscan.com/tx/${hash}">View on KUB Scan</a>` : ""}
+    ${c.status === "confirmed" && hash ? `<a target="_blank" rel="noopener noreferrer" href="${/^https:\/\//.test(c.explorer ?? "") ? esc(c.explorer) : "https://testnet.kubscan.com"}/tx/${hash}">View on KUB Scan</a>` : ""}
     ${r.receipt?.audit ? B("dice-audit", "Dice & seat audit", "wide") : ""}
     ${r.receipt ? B("receipt", "Save match record · JSON", "wide") : ""}</section>`;
 }

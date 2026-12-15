@@ -1,0 +1,83 @@
+// Server-side bridge to KUB. Off unless KUB_RPC, RELAYER_KEY and EMPIRES_ADDRESS are set, so dev and tests behave as before.
+// The game never waits for a transaction: events go into a queue and the room reads the status on each poll.
+import { localDiceSource } from "./chain-match.js";
+import { setEventSink } from "../src/game/chain-data.js";
+
+const EXPLORER = process.env.KUB_EXPLORER || "https://testnet.kubscan.com";
+
+/**
+ * @param sdk        the vendored empires-chain SDK (chainDiceSource)
+ * @param makeChain  ({ onConfirmed, onFailed }) => chain queue with startMatch / emit / endMatch
+ */
+export function createLive(sdk, makeChain, { explorer = EXPLORER, auth = null, chainId = Number(process.env.KUB_CHAIN_ID || 25925) } = {}) {
+  const matches = new Map(); // game.matchId -> { txs, failed, settle, settleHash, ended }
+  const byChainId = new Map(); // hashed id used on chain -> game.matchId
+  const chain = makeChain({
+    onConfirmed: ({ job, hash, matchId }) => {
+      const m = matches.get(byChainId.get(matchId));
+      if (!m) return;
+      m.txs.push({ job, hash });
+      if (job === "settleMatch") m.settleHash = hash;
+    },
+    onFailed: ({ job, matchId, error }) => {
+      const m = matches.get(byChainId.get(matchId));
+      if (m) m.failed.push({ job, message: String(error?.shortMessage || error?.message || error).slice(0, 200) });
+    },
+  });
+  const safe = (fn) => { try { return fn(); } catch (e) { console.error("chain:", e.message); } };
+
+  return {
+    enabled: true,
+    explorer,
+    chainId,
+    auth, // challenge / verify / release, or null when wallets are not offered
+    /** Same shape as localDiceSource, so startAudit takes it unchanged. */
+    diceSource: () => sdk.chainDiceSource(),
+    /**
+     * Commit the match on chain and start recording live events.
+     * players: chain-order addresses or null per seat (bots, free seats, unbound wallets).
+     */
+    start(game, source, players = [null, null, null, null]) {
+      const m = { txs: [], failed: [], settle: null, settleHash: null, ended: false };
+      matches.set(game.matchId, m);
+      safe(() => {
+        const { matchId } = chain.startMatch(game.matchId, players, { humans: game.humans.length, seed: source.reveal });
+        byChainId.set(matchId, game.matchId);
+      });
+      setEventSink(game, (ev) => safe(() => chain.emit(game.matchId, ev)));
+    },
+    /** Idempotent. Waits for the queue to drain, then reveals the seed. Never throws into the room. */
+    finish(game, receipt) {
+      const m = matches.get(game.matchId);
+      if (!m || m.ended || !receipt?.audit) return;
+      m.ended = true;
+      const { vp, winner, rounds, finished, uniqueHolder, chronicleHash } = receipt.audit.end;
+      m.settle = chain
+        .endMatch(game.matchId, { vp, winner, rounds, finished, uniqueHolder, chronicleHash })
+        .catch((e) => m.failed.push({ job: "settleMatch", message: String(e?.shortMessage || e?.message || e).slice(0, 200) }));
+    },
+    /** receipt.chain for the result screen: status off | pending | confirmed | failed, hash = settleMatch tx. */
+    status(matchId) {
+      const m = matches.get(matchId);
+      if (!m) return { status: "off" };
+      const status = m.failed.length ? "failed" : m.settleHash ? "confirmed" : "pending";
+      return { status, hash: m.settleHash, txs: m.txs, failed: m.failed, explorer };
+    },
+  };
+}
+
+/** Loads the SDK and the relayer only when configured. Returns null when chain recording is off. */
+export async function chainFromEnv(env = process.env) {
+  const { KUB_RPC, RELAYER_KEY, EMPIRES_ADDRESS } = env;
+  if (!KUB_RPC || !RELAYER_KEY || !EMPIRES_ADDRESS) return null;
+  const sdk = await import("../vendor/empires-chain/sdk/index.js");
+  const { JsonRpcProvider } = await import("ethers");
+  const auth = sdk.createAuth({ provider: new JsonRpcProvider(KUB_RPC) });
+  return createLive(
+    sdk,
+    (cb) => sdk.createRelayerChain({ RPC: KUB_RPC, RELAYER_KEY, EMPIRES: EMPIRES_ADDRESS }, { ...cb, gapMs: 500, retryMs: 3000 }),
+    { auth },
+  );
+}
+
+export const diceFor = (live) => (live ? live.diceSource() : localDiceSource());

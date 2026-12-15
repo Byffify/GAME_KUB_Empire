@@ -36,6 +36,7 @@
     "react-dom": "^18.3.1",
     "viem": "^2.58.13",
     "zustand": "^5.1.0",
+    "ethers": "^6.17.0",
     "@fontsource/alegreya": "^5.3.1",
     "@fontsource/cinzel": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",

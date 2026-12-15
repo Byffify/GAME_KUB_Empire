@@ -1,0 +1,675 @@
+{
+ "version": 1,
+ "algorithm": "keccak-abi-v1",
+ "formula": {
+  "seedHash": "keccak256(seed)  // = keccak256(abi.encode(bytes32 seed)), seed is 32 bytes",
+  "roll": "keccak256(seed ++ uint256(playerIdx) ++ uint256(rollNo)) as big-endian integer, mod 6, plus 1  // each uint is 32 bytes",
+  "note": "playerIdx is the CHAIN seat (Spain 0, England 1, Portugal 2, Netherlands 3); rollNo starts at 0 per seat"
+ },
+ "vectors": [
+  {
+   "seed": "0x0000000000000000000000000000000000000000000000000000000000000001",
+   "seedHash": "0xb10e2d527612073b26eecdfd717e6a320cf44b4afac2b0732d9fcbe2b7fa0cf6",
+   "rolls": [
+    {
+     "playerIdx": 0,
+     "rollNo": 0,
+     "value": 2
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 1,
+     "value": 3
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 2,
+     "value": 5
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 3,
+     "value": 4
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 4,
+     "value": 6
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 5,
+     "value": 1
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 6,
+     "value": 2
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 7,
+     "value": 6
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 0,
+     "value": 6
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 1,
+     "value": 3
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 2,
+     "value": 5
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 3,
+     "value": 6
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 4,
+     "value": 2
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 5,
+     "value": 2
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 6,
+     "value": 1
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 7,
+     "value": 4
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 0,
+     "value": 5
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 1,
+     "value": 4
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 2,
+     "value": 5
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 3,
+     "value": 1
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 4,
+     "value": 1
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 5,
+     "value": 1
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 6,
+     "value": 3
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 7,
+     "value": 1
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 0,
+     "value": 5
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 1,
+     "value": 1
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 2,
+     "value": 3
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 3,
+     "value": 4
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 4,
+     "value": 6
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 5,
+     "value": 5
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 6,
+     "value": 6
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 7,
+     "value": 4
+    }
+   ]
+  },
+  {
+   "seed": "0x1092d3335302147cf0f846b1cfe95ddcfbb655f5c51c7d9f4f2c86335951ff1e",
+   "seedHash": "0x4f4d6f550be44578ab478b71f7a2790f5bb69d7701ae2c3227a74c79dbde8912",
+   "rolls": [
+    {
+     "playerIdx": 0,
+     "rollNo": 0,
+     "value": 1
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 1,
+     "value": 4
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 2,
+     "value": 5
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 3,
+     "value": 4
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 4,
+     "value": 6
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 5,
+     "value": 2
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 6,
+     "value": 2
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 7,
+     "value": 4
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 0,
+     "value": 2
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 1,
+     "value": 2
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 2,
+     "value": 4
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 3,
+     "value": 6
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 4,
+     "value": 6
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 5,
+     "value": 1
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 6,
+     "value": 4
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 7,
+     "value": 5
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 0,
+     "value": 1
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 1,
+     "value": 3
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 2,
+     "value": 6
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 3,
+     "value": 5
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 4,
+     "value": 2
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 5,
+     "value": 4
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 6,
+     "value": 1
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 7,
+     "value": 2
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 0,
+     "value": 2
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 1,
+     "value": 5
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 2,
+     "value": 6
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 3,
+     "value": 1
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 4,
+     "value": 2
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 5,
+     "value": 3
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 6,
+     "value": 1
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 7,
+     "value": 6
+    }
+   ]
+  },
+  {
+   "seed": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "seedHash": "0xa9c584056064687e149968cbab758a3376d22aedc6a55823d1b3ecbee81b8fb9",
+   "rolls": [
+    {
+     "playerIdx": 0,
+     "rollNo": 0,
+     "value": 6
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 1,
+     "value": 3
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 2,
+     "value": 2
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 3,
+     "value": 3
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 4,
+     "value": 3
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 5,
+     "value": 6
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 6,
+     "value": 1
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 7,
+     "value": 4
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 0,
+     "value": 4
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 1,
+     "value": 6
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 2,
+     "value": 3
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 3,
+     "value": 3
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 4,
+     "value": 4
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 5,
+     "value": 5
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 6,
+     "value": 6
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 7,
+     "value": 1
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 0,
+     "value": 2
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 1,
+     "value": 4
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 2,
+     "value": 6
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 3,
+     "value": 5
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 4,
+     "value": 4
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 5,
+     "value": 1
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 6,
+     "value": 5
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 7,
+     "value": 5
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 0,
+     "value": 1
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 1,
+     "value": 3
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 2,
+     "value": 4
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 3,
+     "value": 5
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 4,
+     "value": 3
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 5,
+     "value": 3
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 6,
+     "value": 1
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 7,
+     "value": 4
+    }
+   ]
+  },
+  {
+   "seed": "0x7f12cc5ddc748dea3240b8391509ce10d945043c487220f8bb045469e52f2426",
+   "seedHash": "0x5857cef2a5a499c2bf19d06584872fb6e45acf9e9b2c80028ca10d73e1246996",
+   "rolls": [
+    {
+     "playerIdx": 0,
+     "rollNo": 0,
+     "value": 5
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 1,
+     "value": 2
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 2,
+     "value": 5
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 3,
+     "value": 1
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 4,
+     "value": 5
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 5,
+     "value": 4
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 6,
+     "value": 2
+    },
+    {
+     "playerIdx": 0,
+     "rollNo": 7,
+     "value": 2
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 0,
+     "value": 1
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 1,
+     "value": 4
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 2,
+     "value": 1
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 3,
+     "value": 4
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 4,
+     "value": 4
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 5,
+     "value": 3
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 6,
+     "value": 5
+    },
+    {
+     "playerIdx": 1,
+     "rollNo": 7,
+     "value": 4
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 0,
+     "value": 4
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 1,
+     "value": 6
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 2,
+     "value": 3
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 3,
+     "value": 3
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 4,
+     "value": 3
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 5,
+     "value": 1
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 6,
+     "value": 2
+    },
+    {
+     "playerIdx": 2,
+     "rollNo": 7,
+     "value": 4
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 0,
+     "value": 3
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 1,
+     "value": 1
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 2,
+     "value": 6
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 3,
+     "value": 6
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 4,
+     "value": 4
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 5,
+     "value": 6
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 6,
+     "value": 1
+    },
+    {
+     "playerIdx": 3,
+     "rollNo": 7,
+     "value": 5
+    }
+   ]
+  }
+ ]
+}

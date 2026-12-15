@@ -45,6 +45,9 @@ export const skins = Object.freeze(
 export function inChainOrder(values) {
   return chainSeatByGameSeat.map((gameSeat) => values[gameSeat]);
 }
+const eventSinks = new WeakMap();
+/** The server registers a sink per match. Online play forwards each event to the chain queue; client-side bots never register one. */
+export const setEventSink = (state, fn) => eventSinks.set(state, fn);
 export function matchEvent(state, kind, gameSeat, a, b) {
   const event = {
     kind,
@@ -54,6 +57,7 @@ export function matchEvent(state, kind, gameSeat, a, b) {
   };
   if (b !== undefined) event.b = b;
   (state.matchEvents ??= []).push(event);
+  eventSinks.get(state)?.(event);
 }
 export const chainCity = (key) => {
   const id = cityIds[cityId(key)];

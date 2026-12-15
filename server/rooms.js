@@ -1,6 +1,8 @@
 import { auditedRoll, markSeat, startAudit } from "./chain-match.js";
 import { bindDice } from "../src/game/engine.js";
 import { receipt } from "./finish.js";
+import { chainFromEnv, diceFor } from "./chain-live.js";
+import { chainSeatByGameSeat } from "../src/game/chain-data.js";
 import { createHmac } from "node:crypto";
 function ice(id) {
   const { TURN_SECRET, TURN_URLS } = process.env;
@@ -67,7 +69,8 @@ function advance(r) {
     r.rev++;
   }
 }
-export function service() {
+export function service({ chain } = {}) {
+  const live = chain === undefined ? chainFromEnv() : Promise.resolve(chain);
   const rooms = new Map();
   const quotas = new Map();
   function limit(req, op) {
@@ -105,8 +108,12 @@ export function service() {
     target,
     description,
     config,
+    nonce,
+    address,
+    signature,
   }) {
     const now = Date.now();
+    const liveChain = await live;
     for (const r of rooms.values()) {
       if (now - r.last > 1800000) {
         rooms.delete(r.code);
@@ -223,11 +230,28 @@ export function service() {
     }
     if (op === "leave") {
       markSeat(r.game, m.seat, "left");
+      if (m.wallet) liveChain?.auth?.release(r.code, m.seat);
       r.members = r.members.filter((t) => t !== m);
       r.rev++;
       if (!r.members.length) rooms.delete(code);
       else advance(r);
       return { left: true };
+    }
+    if (op === "wallet-challenge" || op === "wallet-verify" || op === "wallet-clear") {
+      const auth = liveChain?.auth;
+      if (!auth) fail("Wallet rewards are offline");
+      if (r.game) fail("Bind your wallet before the match starts");
+      if (op === "wallet-challenge") return auth.challenge(r.code, m.seat);
+      if (op === "wallet-clear") {
+        auth.release(r.code, m.seat);
+        delete m.wallet;
+      } else {
+        const bound = await auth.verify({ nonce, address, signature });
+        if (bound.room !== r.code || bound.seat !== m.seat) fail("Signature is for another seat");
+        m.wallet = bound.address;
+      }
+      r.rev++;
+      op = "sync"; // answer with the normal room view so the client updates in one step
     }
     if (
       host === false &&
@@ -253,6 +277,8 @@ export function service() {
             r.members.some((t) => t.seat === seat)
           )
             fail("Nation taken");
+          if (m.wallet) liveChain?.auth?.release(r.code, m.seat);
+          delete m.wallet;
           m.seat = seat;
           m.ready = false;
         } else if (op === "ready" && !host) m.ready = !m.ready;
@@ -266,8 +292,12 @@ export function service() {
           r.game.humans = r.members.map((t) => t.seat);
           r.game.matchId = randomBytes(16).toString("hex");
           const game = r.game;
-          startAudit(game);
+          const source = diceFor(liveChain);
+          startAudit(game, source);
           bindDice(game, (p, source) => auditedRoll(game, p, source));
+          const players = [null, null, null, null];
+          for (const t of r.members) if (t.wallet) players[chainSeatByGameSeat[t.seat]] = t.wallet;
+          liveChain?.start(game, source, players); // wallets are snapshotted here and cannot change mid-match
         } else fail("Action unavailable");
       } else if (op === "play" && action) {
         if (
@@ -287,20 +317,23 @@ export function service() {
       rev: r.rev,
       hidden: r.hidden,
       me: m.seat,
+      wallet: m.wallet ?? null,
       now,
       config: r.config,
       chain: {
-        status: "off",
-        walletAvailable: false,
+        status: liveChain ? "ready" : "off",
+        walletAvailable: !!liveChain?.auth,
+        chainId: liveChain?.chainId ?? null,
         shopAvailable: false,
         leaderboardAvailable: false,
       },
       game: privateView(r.game, m.seat),
       chat: r.chat,
-      members: r.members.map(({ name, seat, ready, seen }) => ({
+      members: r.members.map(({ name, seat, ready, seen, wallet }) => ({
         name,
         seat,
         ready,
+        bound: !!wallet,
         online: connected({ seen }),
       })),
     };
@@ -310,7 +343,9 @@ export function service() {
           r.game,
           r.members.filter(connected).map((member) => member.seat),
         );
-      result.receipt = await r.receipt;
+      const done = await r.receipt;
+      liveChain?.finish(r.game, done);
+      result.receipt = liveChain ? { ...done, chain: liveChain.status(r.game.matchId) } : done;
     }
     return result;
   }
