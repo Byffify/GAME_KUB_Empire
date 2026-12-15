@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: empires-game
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - { key: KUB_CHAIN_ID, value: "25925" }
+      - { key: KUB_EXPLORER, value: https://testnet.kubscan.com }
+      - { key: KUB_RPC, value: https://rpc-testnet.bitkubchain.io }
+      - { key: EMPIRES_ADDRESS, value: "0xa24115f450A7C73D82c50633A16f813A77579E06" }
+      - { key: CROWN_ADDRESS, value: "0x3D697cde449acD3c25d10DfbB685fCAa739e79C8" }
+      - { key: EMPIRES_BLOCK, value: "37437274" }
+      - { key: RELAYER_KEY, sync: false } # type it in the dashboard, never in git
