@@ -31,6 +31,7 @@ import {
   nations,
   title,
   ranking,
+  planDelivery,
 } from "./game/voyage";
 import { terrain, chart } from "./scene/view";
 import {
@@ -174,6 +175,7 @@ function render() {
     document.querySelector("[data-a=chat]")?.classList.toggle("unread", unread);
     pan();
     tick();
+    if (r.tutorial) lesson(); // the world map finishes loading after the first render and replaces the map element
   }
 }
 function go(to) {
@@ -408,14 +410,21 @@ function playSoloBot(current) {
 }
 function lesson() {
   const s = room.game;
+  $(".lesson")?.remove();
   const tip = document.createElement("div");
   tip.className = "lesson";
+  // The first order depends on the home port, so name the route from the live plan instead of a fixed pair of cities.
+  const route = planDelivery(s, room.me)?.build?.[0];
   tip.textContent = s.delivered[0]
     ? "Order delivered! End your turn to keep playing."
     : !s.dice.length
       ? "1 / 3 · Roll the dice to collect supplies."
-      : s.edges["lisbon--gold_coast"] == null
-        ? "2 / 3 · Open Build route on the order. Connect Lisbon to Gold Coast for free."
+      : route
+        ? "2 / 3 · Open Build route on the order. Connect " +
+          title(route.from) +
+          " to " +
+          title(route.to) +
+          "."
         : "3 / 3 · Press Deliver now for 2 VP.";
   $("#map").append(tip);
 }
@@ -520,9 +529,10 @@ document.addEventListener("click", async (e) => {
       show({
         solo: true,
         tutorial: true,
+        config: settings({ spread: true }),
         me: 0,
         members: [{ name: "You", seat: 0, online: true }],
-        game: fresh(),
+        game: fresh(0, settings({ spread: true })),
       });
       break;
     case "config":
@@ -596,6 +606,9 @@ document.addEventListener("click", async (e) => {
       modal("KUB Wallet", ui.walletPanel(room));
       dialog.classList.add("wallet-sheet");
       updateWallet();
+      break;
+    case "logout-wallet":
+      await logoutWallet();
       break;
     case "connect-wallet":
     case "refresh-wallet":
@@ -1149,7 +1162,6 @@ document.addEventListener("click", async (e) => {
   }
 });
 function refreshWalletPanel() {
-  if (!dialog.open || !$("#wallet-balances")) return;
   modal("KUB Wallet", ui.walletPanel(room));
   dialog.classList.add("wallet-sheet");
   updateWallet();
@@ -1172,6 +1184,16 @@ let observedWallet;
 function onWalletChange() {
   if (dialog.open && $("#wallet-balances")) updateWallet();
 }
+// Logging out only forgets the wallet inside this game; the wallet app itself is not touched.
+async function logoutWallet() {
+  localStorage.walletOut = "1";
+  if (room?.wallet && !room.game) await send("wallet-clear");
+  try {
+    await window.ethereum?.request?.({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] });
+  } catch {}
+  notify("Wallet logged out");
+  refreshWalletPanel();
+}
 async function updateWallet(connect = false) {
   const panel = $("#wallet-balances");
   if (!panel) return;
@@ -1184,6 +1206,11 @@ async function updateWallet(connect = false) {
     observedWallet = provider;
     for (const event of ["accountsChanged", "chainChanged"])
       observedWallet?.on?.(event, onWalletChange);
+  }
+  if (connect) delete localStorage.walletOut;
+  if (localStorage.walletOut) {
+    panel.innerHTML = ui.walletBalances({ status: "loggedout" });
+    return;
   }
   const { readWallet } = await import("./game/wallet.js");
   const result = await readWallet(provider, {

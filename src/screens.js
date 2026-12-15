@@ -122,6 +122,7 @@ export function online(nick, code) {
  <label>Captain name<input id="nick" maxlength="18" value="${esc(nick)}" placeholder="Your name" autocomplete="nickname"></label>
  <div class="join-grid"><div><h3>Play with friends</h3>
  ${B("create", I("Plus") + " Create room", "red wide")}
+ ${B("leaderboard", I("Trophy") + " Leaderboard", "wide leaderboard-open")}
  <label for="code">Or use a room code</label><form id="join"><input id="code" aria-label="Room code" maxlength="6" placeholder="ABC123" value="${esc(code)}"><button class="gold">Join</button></form></div>
  <div><div class="line"><h3>Open rooms</h3>${tool("refresh", "Refresh", "RefreshCw")}</div><div id="list">Searching the harbor…</div></div></div>`,
   );
@@ -663,7 +664,7 @@ export function nationalCatalog(r) {
       .join("")}</div>${B("legacy-relics", "Browse utility relics", "wide")}`;
 }
 function seatBinding(r) {
-  if (!r || r.solo || !r.chain?.walletAvailable) return "";
+  if (!r || r.solo || !r.chain?.walletAvailable || localStorage.walletOut) return "";
   if (r.game)
     return `<p class="wallet-note">${r.wallet ? "Your wallet is locked to this match." : "No wallet is bound to this match. Rewards go only to bound wallets."}</p>`;
   return `<div class="wallet-seat"><b>Match rewards</b>
@@ -681,7 +682,8 @@ export function walletBalances(state) {
     loading: "Checking your wallet…",
     unavailable:
       "Open this page in a browser with a compatible wallet extension.",
-    disconnected: "Connect a wallet to see your balances.",
+    disconnected: "Connect a wallet to see your balances and buy skins.",
+    loggedout: "You are logged out of this game. Your wallet app is unchanged.",
     rejected: "The wallet request was cancelled.",
     "wrong-network": "Switch to KUB Testnet in your wallet, then refresh.",
     error: "Could not read the wallet. Try again.",
@@ -704,8 +706,9 @@ export function walletBalances(state) {
       .join("")}</div>
     <p class="wallet-note" role="status">${text}</p>
     <div class="wallet-buttons">
-      ${["disconnected", "rejected", "error"].includes(status) ? B("connect-wallet", "Connect wallet", "gold") : ""}
+      ${["disconnected", "loggedout", "rejected", "error"].includes(status) ? B("connect-wallet", I("Wallet", 18) + " Connect wallet", "gold wide wallet-connect") : ""}
       ${["connected", "wrong-network", "error"].includes(status) ? B("refresh-wallet", "Refresh balances", "") : ""}
+      ${["connected", "wrong-network"].includes(status) ? B("logout-wallet", "Logout wallet", "wallet-logout") : ""}
     </div>`;
 }
 export function walletPanel(r) {

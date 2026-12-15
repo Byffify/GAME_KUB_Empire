@@ -1642,3 +1642,24 @@ dialog.wallet-sheet {
 .leaderboard li.me {
   outline: 2px solid #f4c95d;
 }
+
+.wallet-buttons .wallet-connect {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  font-size: 1.05em;
+}
+.wallet-buttons .wallet-logout {
+  background: transparent;
+  border: 1px solid #b4483a;
+  color: #9c2f22;
+}
+.leaderboard-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
