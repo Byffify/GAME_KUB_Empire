@@ -1,0 +1,13 @@
+{
+  "network": "kubMainnet",
+  "chainId": 96,
+  "crown": "0x4c034d15646A2987715BD0BC4329950Dec0f429A",
+  "empires": "0x1C435F5FF2808dB89Bb85D50470Bb430d0ea4180",
+  "relayer": "0x4516e3616C1eB00F7C12BCEbEcf6CE275fBb60c4",
+  "admin": "0x6b42BFE1c1068436F8405b7164C72d7D37352dBF",
+  "block": 37896321,
+  "txs": {
+    "crown": "0x526c83d954bf2e57ef7d27b3688ec06795b66e3df7c147609f0e79e893d32df8",
+    "empires": "0x5bba59e36c53738b8ab8d7de487a513c0f4207065ccd970c4b0377939912e7e7"
+  }
+}
