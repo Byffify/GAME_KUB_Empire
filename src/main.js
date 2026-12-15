@@ -12,7 +12,7 @@ import { animateHarbor } from "./scene/landing";
 import { arrangeLabels } from "./scene/hexBoard";
 import { effects, updateTrade } from "./effects";
 import { voiceButton, stopVoice, startVoice } from "./audio/voice";
-import { signWithWallet } from "./wallet";
+import { signWithWallet, findProvider, ensureChain } from "./wallet";
 import { readOwned, buy } from "./shop";
 let angle = 0,
   table = false,
@@ -1209,7 +1209,16 @@ async function loadStore(connect = false) {
     return paintStore();
   }
   const { readWallet } = await import("./game/wallet.js");
-  st.wallet = await readWallet(window.ethereum, { connect, crown: info.crown, chainId: info.chainId });
+  // Wallets such as KUB Wallet announce themselves (EIP-6963) and may not set window.ethereum.
+  const provider = await findProvider();
+  const opts = { connect, crown: info.crown, chainId: info.chainId };
+  st.wallet = await readWallet(provider, opts);
+  if (connect && st.wallet.status === "wrong-network") {
+    try {
+      await ensureChain(provider, info.chainId); // asks the wallet to switch or add the KUB network
+      st.wallet = await readWallet(provider, opts);
+    } catch {}
+  }
   st.owned = {};
   if (st.wallet.status === "connected") {
     try {
@@ -1231,7 +1240,7 @@ async function logoutWallet() {
   localStorage.walletOut = "1";
   if (room?.wallet && !room.game) await send("wallet-clear");
   try {
-    await window.ethereum?.request?.({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] });
+    await (await findProvider())?.request?.({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] });
   } catch {}
   notify("Wallet logged out");
   refreshWalletPanel();
@@ -1242,7 +1251,7 @@ async function updateWallet(connect = false) {
   const request = ++walletRequest;
   ui.useChain(room?.chain?.chainId);
   panel.innerHTML = ui.walletBalances({ status: "loading" });
-  const provider = window.ethereum;
+  const provider = await findProvider();
   if (observedWallet !== provider) {
     for (const event of ["accountsChanged", "chainChanged"])
       observedWallet?.removeListener?.(event, onWalletChange);
@@ -1256,11 +1265,18 @@ async function updateWallet(connect = false) {
     return;
   }
   const { readWallet } = await import("./game/wallet.js");
-  const result = await readWallet(provider, {
+  const opts = {
     connect,
     ...(room?.chain?.crown && { crown: room.chain.crown }),
     ...(room?.chain?.chainId && { chainId: room.chain.chainId }),
-  });
+  };
+  let result = await readWallet(provider, opts);
+  if (connect && result.status === "wrong-network") {
+    try {
+      await ensureChain(provider, opts.chainId ?? 25925);
+      result = await readWallet(provider, opts);
+    } catch {}
+  }
   if (
     request === walletRequest &&
     dialog.open &&

@@ -767,7 +767,7 @@ export function store(st) {
   const c = cost(sel);
   let action;
   if (!live) action = `<p class="store-note">${st.info?.error ? "Purchases are offline. You can still preview skins." : "Loading prices…"}</p>`;
-  else if (!connected) action = `<p class="store-note">${w?.status === "wrong-network" ? `Switch to ${net().name} in your wallet.` : "Connect your wallet to buy."}</p>`;
+  else if (!connected) action = `<p class="store-note">${({ unavailable: "No wallet found. Install KUB Wallet or MetaMask in this browser, then reload.", "wrong-network": `Switch to ${net().name} in your wallet.`, rejected: "The wallet request was cancelled. Press Connect wallet to try again.", error: "Could not read the wallet. Try again.", loggedout: "You are logged out of this game. Press Connect wallet to sign in." })[w?.status] ?? "Connect your wallet to buy."}</p>`;
   else if (owned) action = `<p class="store-owned">${I("Check", 18)} Owned</p>`;
   else
     action = `<div class="store-buy">
